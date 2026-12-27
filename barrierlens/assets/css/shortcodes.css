@@ -1,0 +1,123 @@
+.barrierlens-statement,
+.barrierlens-feedback-section {
+	max-width: 780px;
+	margin: 24px 0;
+	padding: 24px;
+	background: #ffffff;
+	color: #0f172a;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	line-height: 1.65;
+	font-size: 16px;
+}
+
+.barrierlens-statement h2,
+.barrierlens-feedback-section h2 {
+	margin-top: 0;
+	color: #0f172a;
+}
+
+.barrierlens-statement h3 {
+	margin-top: 24px;
+	margin-bottom: 8px;
+	color: #0f172a;
+	border-bottom: 1px solid #e2e8f0;
+	padding-bottom: 4px;
+}
+
+.barrierlens-statement-caveat,
+.barrierlens-statement-note {
+	padding: 12px 14px;
+	background: #f8fafc;
+	border-left: 4px solid #0f766e;
+	border-radius: 4px;
+	font-size: 14px;
+}
+
+.barrierlens-statement a,
+.barrierlens-feedback-section a {
+	color: #0f5f59;
+	text-decoration: underline;
+}
+
+.barrierlens-feedback-form .barrierlens-field {
+	margin-bottom: 16px;
+}
+
+.barrierlens-feedback-form label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+	color: #0f172a;
+}
+
+.barrierlens-feedback-form input[type="text"],
+.barrierlens-feedback-form input[type="email"],
+.barrierlens-feedback-form input[type="url"],
+.barrierlens-feedback-form textarea {
+	width: 100%;
+	min-height: 44px;
+	padding: 10px 12px;
+	font-size: 16px;
+	color: #0f172a;
+	background: #ffffff;
+	border: 1px solid #64748b;
+	border-radius: 6px;
+	box-sizing: border-box;
+}
+
+.barrierlens-feedback-form :focus-visible,
+.barrierlens-statement a:focus-visible {
+	outline: 3px solid #0f766e;
+	outline-offset: 2px;
+}
+
+.barrierlens-feedback-btn {
+	min-height: 44px;
+	padding: 10px 22px;
+	background: #0f766e;
+	color: #ffffff;
+	font-size: 16px;
+	font-weight: 600;
+	border: 0;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.barrierlens-feedback-btn:hover {
+	background: #0d625c;
+}
+
+.barrierlens-hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.barrierlens-alert-success {
+	padding: 12px 14px;
+	background: #ecfdf5;
+	color: #065f46;
+	border: 1px solid #6ee7b7;
+	border-radius: 6px;
+	margin-bottom: 16px;
+}
+
+.barrierlens-alert-error {
+	padding: 12px 14px;
+	background: #fef2f2;
+	color: #991b1b;
+	border: 1px solid #fca5a5;
+	border-radius: 6px;
+	margin-bottom: 16px;
+}
+
+.barrierlens-feedback-admin-note {
+	padding: 10px 12px;
+	border-left: 4px solid #b45309;
+	background: #fffbeb;
+	color: #78350f;
+	font-size: 14px;
+}
