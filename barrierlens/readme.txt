@@ -15,7 +15,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 BarrierLens is a privacy-first, **zero-overlay** WordPress accessibility auditor built for site owners, European SMBs preparing for the European Accessibility Act (EAA) / BFSG / RGAA, and web agencies delivering transparent remediation reports.
 
 **Important Accuracy Notice (No Automated Tool Guarantees Compliance):**
-Automated browser and PHP checks typically detect **approximately 30–50% of WCAG 2.2 issues**. BarrierLens never claims "100% compliant" or "lawsuit-proof" status and does not inject cosmetic frontend accessibility widgets/toolbars. Every report pairs automated findings with a **Manual Keyboard & Screen-Reader Sign-Off Checklist** so real testing guides remediation.
+Automated browser and PHP checks typically detect **approximately 30–50% of WCAG 2.2 issues**. BarrierLens cannot certify legal compliance or eliminate litigation risk. It adds no visitor-facing widgets or toolbars. Every report pairs automated findings with a **Manual Keyboard & Screen-Reader Sign-Off Checklist** so real testing guides remediation.
 
 **Zero Frontend Overlays & Zero Visitor Tracking:**
 BarrierLens injects **no** public visitor JavaScript widgets or toolbars. All page audits execute locally inside your WordPress Admin browser using bundled `axe-core` and local PHP. Your page HTML, Media Library PDFs, and visitor data never leave your server.

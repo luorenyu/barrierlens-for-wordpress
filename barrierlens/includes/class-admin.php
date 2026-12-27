@@ -123,6 +123,7 @@ class BarrierLens_Admin {
 		}
 
 		if ( 'post.php' === $hook || 'post-new.php' === $hook ) {
+			wp_enqueue_style( 'barrierlens-admin', BARRIERLENS_URL . 'assets/css/admin.css', array(), BARRIERLENS_VERSION );
 			wp_enqueue_script( 'barrierlens-editor-prepublish', BARRIERLENS_URL . 'assets/js/editor-prepublish.js', array(), BARRIERLENS_VERSION, true );
 			wp_localize_script(
 				'barrierlens-editor-prepublish',
@@ -180,6 +181,7 @@ class BarrierLens_Admin {
 	public static function render_metabox( $post ) {
 		$permalink = $post && ! empty( $post->ID ) ? get_permalink( $post->ID ) : '';
 		?>
+		<div class="barrierlens-metabox">
 		<p class="description">
 			<?php esc_html_e( 'Quick static content check (missing alt, empty links/buttons, skipped headings, iframe titles). Does not compute live CSS contrast.', 'barrierlens' ); ?>
 		</p>
@@ -194,6 +196,7 @@ class BarrierLens_Admin {
 				</a>
 			</p>
 		<?php endif; ?>
+		</div>
 		<?php
 	}
 
@@ -319,23 +322,23 @@ class BarrierLens_Admin {
 			<header class="bl-header">
 				<div>
 					<h1><?php echo esc_html( $header_name ); ?></h1>
-					<div><?php esc_html_e( '100% Local WCAG 2.2 & EU EAA/BFSG Auditor · Zero Frontend Overlays · Zero Visitor Data Exfiltration', 'barrierlens' ); ?></div>
+					<div><?php esc_html_e( 'Local WCAG 2.2 and EU EAA / BFSG audits · No visitor overlays', 'barrierlens' ); ?></div>
 				</div>
 				<span class="bl-tier-pill"><?php echo esc_html( 'Plan: ' . strtoupper( $tier ) ); ?></span>
 			</header>
 
 			<div class="bl-disclosure" role="note">
-				<strong><?php esc_html_e( 'Accuracy & Testing Disclosure:', 'barrierlens' ); ?></strong>
-				<?php esc_html_e( 'Automated checks detect approximately 30–50% of WCAG 2.2 issues and cannot certify legal compliance or prevent lawsuits. Always complete the manual keyboard and screen-reader sign-off checklist (included in the Print PDF report).', 'barrierlens' ); ?>
+				<strong><?php esc_html_e( 'Manual review required.', 'barrierlens' ); ?></strong>
+				<?php esc_html_e( 'Automation detects about 30–50% of WCAG issues. Verify keyboard and screen-reader access before sign-off.', 'barrierlens' ); ?>
 			</div>
 
 			<?php if ( isset( $_GET['saved'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'barrierlens' ); ?></p></div>
+				<div class="notice notice-success is-dismissible inline" role="status"><p><?php esc_html_e( 'Settings saved.', 'barrierlens' ); ?></p></div>
 			<?php endif; ?>
 
 			<nav class="bl-tabs" aria-label="<?php esc_attr_e( 'BarrierLens Sections', 'barrierlens' ); ?>">
 				<?php foreach ( $tabs as $slug => $label ) : ?>
-					<a class="bl-tab <?php echo $tab === $slug ? 'is-active' : ''; ?>" href="<?php echo esc_url( add_query_arg( array( 'page' => 'barrierlens', 'tab' => $slug ), admin_url( 'admin.php' ) ) ); ?>">
+					<a <?php if ( $tab === $slug ) : ?>aria-current="page"<?php endif; ?> class="bl-tab <?php echo $tab === $slug ? 'is-active' : ''; ?>" href="<?php echo esc_url( add_query_arg( array( 'page' => 'barrierlens', 'tab' => $slug ), admin_url( 'admin.php' ) ) ); ?>">
 						<?php echo esc_html( $label ); ?>
 					</a>
 				<?php endforeach; ?>
@@ -377,8 +380,8 @@ class BarrierLens_Admin {
 		}
 		?>
 		<section class="bl-card">
-			<h2><?php esc_html_e( 'Local Rendered-DOM Audit (axe-core + Custom WCAG 2.2 Checks)', 'barrierlens' ); ?></h2>
-			<p class="barrierlens-muted"><?php esc_html_e( 'Runs locally inside your admin browser using bundled axe-core plus SC 2.5.8 Target Size (<24x24px), SC 2.4.11 Focus Not Obscured sticky header heuristic, and nearest-passing contrast hex suggestions.', 'barrierlens' ); ?></p>
+			<h2><?php esc_html_e( 'Site audit', 'barrierlens' ); ?></h2>
+			<p class="barrierlens-muted"><?php esc_html_e( 'Check rendered pages locally with axe-core and WCAG 2.2 tests for target size, obscured focus and color contrast.', 'barrierlens' ); ?></p>
 
 			<div class="bl-controls">
 				<label for="bl-single-url" class="screen-reader-text"><?php esc_html_e( 'Page URL to audit', 'barrierlens' ); ?></label>
@@ -410,9 +413,9 @@ class BarrierLens_Admin {
 				<p class="bl-lock-note"><?php esc_html_e( 'Single-page local audits are unlimited on Free. Upgrade to Solo ($59/yr) for resumable whole-site crawling across Posts, Pages, CPTs, Archives, and WooCommerce.', 'barrierlens' ); ?></p>
 			<?php endif; ?>
 
-			<div class="bl-progress-track" aria-label="<?php esc_attr_e( 'Crawl progress', 'barrierlens' ); ?>">
+			<div class="bl-progress-track">
 				<?php $pct = ( is_array( $latest ) && (int) $latest['pages_total'] > 0 ) ? min( 100, (int) round( ( (int) $latest['pages_scanned'] / (int) $latest['pages_total'] ) * 100 ) ) : 0; ?>
-				<div class="bl-progress-fill" id="bl-crawl-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( (string) $pct ); ?>" style="width: <?php echo esc_attr( $pct . '%' ); ?>;"></div>
+				<div class="bl-progress-fill" id="bl-crawl-progress" role="progressbar" aria-label="<?php esc_attr_e( 'Crawl progress', 'barrierlens' ); ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( (string) $pct ); ?>" style="width: <?php echo esc_attr( $pct . '%' ); ?>;"></div>
 			</div>
 			<div id="bl-scan-status" class="bl-status-line" role="status" aria-live="polite"></div>
 
@@ -426,22 +429,23 @@ class BarrierLens_Admin {
 				<div class="bl-kpi is-crit"><span><?php esc_html_e( 'Critical', 'barrierlens' ); ?></span><strong id="bl-kpi-critical"><?php echo esc_html( (string) ( $latest ? $latest['issues_critical'] : 0 ) ); ?></strong></div>
 				<div class="bl-kpi is-ser"><span><?php esc_html_e( 'Serious', 'barrierlens' ); ?></span><strong id="bl-kpi-serious"><?php echo esc_html( (string) ( $latest ? $latest['issues_serious'] : 0 ) ); ?></strong></div>
 				<div class="bl-kpi"><span><?php esc_html_e( 'Moderate / Minor', 'barrierlens' ); ?></span><strong id="bl-kpi-moderate"><?php echo esc_html( (string) ( $latest ? ( (int) $latest['issues_moderate'] + (int) $latest['issues_minor'] ) : 0 ) ); ?></strong></div>
-				<div class="bl-kpi"><span><?php esc_html_e( 'Heuristic Score*', 'barrierlens' ); ?></span><strong id="bl-kpi-score"><?php echo esc_html( (string) ( $latest ? $latest['score'] : 100 ) ); ?>/100</strong></div>
+				<div class="bl-kpi"><span><?php esc_html_e( 'Heuristic Score', 'barrierlens' ); ?></span><strong id="bl-kpi-score"><?php echo esc_html( (string) ( $latest ? $latest['score'] : 100 ) ); ?>/100</strong></div>
 				<div class="bl-kpi"><span><?php esc_html_e( 'Pages Audited', 'barrierlens' ); ?></span><strong id="bl-kpi-pages"><?php echo esc_html( $latest ? ( (int) $latest['pages_scanned'] . '/' . (int) $latest['pages_total'] ) : '0/0' ); ?></strong></div>
 			</div>
-			<p class="barrierlens-muted">
+			<h3 class="bl-sources-title"><?php esc_html_e( 'Active findings by source', 'barrierlens' ); ?> <small>(<span id="bl-loaded-count"><?php echo esc_html( (string) count( $issues ) ); ?></span> <?php esc_html_e( 'results loaded', 'barrierlens' ); ?>)</small></h3>
+			<dl class="bl-sources">
 				<?php
-				echo esc_html(
-					sprintf(
-						'*4-Bucket Attribution (active): Content %d · Theme %d · Plugin %d · PDF Media %d',
-						$buckets['content'],
-						$buckets['theme'],
-						$buckets['plugin'],
-						$buckets['pdf_media']
-					)
+				$labels = array(
+					'content'   => __( 'Content', 'barrierlens' ),
+					'theme'     => __( 'Theme', 'barrierlens' ),
+					'plugin'    => __( 'Plugin', 'barrierlens' ),
+					'pdf_media' => __( 'PDF Media', 'barrierlens' ),
 				);
-				?>
-			</p>
+				foreach ( $labels as $bucket => $label ) :
+					?>
+					<div><dt><?php echo esc_html( $label ); ?></dt><dd data-bl-source="<?php echo esc_attr( $bucket ); ?>"><?php echo esc_html( (string) $buckets[ $bucket ] ); ?></dd></div>
+				<?php endforeach; ?>
+			</dl>
 		</section>
 
 		<section class="bl-card">
@@ -465,7 +469,7 @@ class BarrierLens_Admin {
 				</select>
 			</div>
 
-			<div class="bl-table-scroll">
+			<div class="bl-table-scroll" tabindex="0">
 				<table class="widefat striped">
 					<thead>
 						<tr>
@@ -517,9 +521,9 @@ class BarrierLens_Admin {
 		<div id="bl-draft-modal" class="bl-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bl-draft-title">
 			<div class="bl-modal-inner">
 				<h2 id="bl-draft-title"><?php esc_html_e( 'Vendor Accessibility Bug Draft (Markdown)', 'barrierlens' ); ?></h2>
-				<textarea id="bl-draft-textarea" readonly></textarea>
+				<textarea id="bl-draft-textarea" aria-labelledby="bl-draft-title" readonly></textarea>
 				<div class="bl-controls">
-					<button type="button" class="button button-primary" id="bl-copy-draft-btn"><?php esc_html_e( 'Copy Markdown', 'barrierlens' ); ?></button>
+					<button type="button" class="button button-primary" id="bl-copy-draft-btn" aria-live="polite"><?php esc_html_e( 'Copy Markdown', 'barrierlens' ); ?></button>
 					<button type="button" class="button" id="bl-close-draft-btn"><?php esc_html_e( 'Close', 'barrierlens' ); ?></button>
 				</div>
 			</div>
@@ -536,8 +540,8 @@ class BarrierLens_Admin {
 		$unlim   = BarrierLens_License::can_use( 'unlimited_pdfua' );
 		?>
 		<section class="bl-card">
-			<h2><?php esc_html_e( 'Pure-PHP Media Library PDF/UA Inspector', 'barrierlens' ); ?></h2>
-			<p class="barrierlens-muted"><?php esc_html_e( 'Zero external binaries or cloud uploads. Parses plain PDF dictionaries and PDF 1.5+ FlateDecode /ObjStm streams locally to flag /StructTreeRoot, /MarkInfo, /Lang, /Title, XMP pdfuaid:part, image-only scans, and encryption.', 'barrierlens' ); ?></p>
+			<h2><?php esc_html_e( 'Media Library · PDF/UA inspector', 'barrierlens' ); ?></h2>
+			<p class="barrierlens-muted"><?php esc_html_e( 'Check structure tags, language, title and PDF/UA metadata locally. Review image-only and encrypted files manually.', 'barrierlens' ); ?></p>
 
 			<div class="bl-controls">
 				<button type="button" class="button button-primary" id="bl-pdf-scan-btn"><?php esc_html_e( 'Scan Media Library PDFs', 'barrierlens' ); ?></button>
@@ -554,7 +558,7 @@ class BarrierLens_Admin {
 				<div class="bl-kpi is-crit"><span><?php esc_html_e( 'Image-Only Scans', 'barrierlens' ); ?></span><strong><?php echo esc_html( (string) $summary['scanned'] ); ?></strong></div>
 			</div>
 
-			<div class="bl-table-scroll">
+			<div class="bl-table-scroll" tabindex="0">
 				<table class="widefat striped">
 					<thead>
 						<tr>
@@ -612,7 +616,7 @@ class BarrierLens_Admin {
 		$feedback  = BarrierLens_DB::get_feedback_items( 100 );
 		?>
 		<section class="bl-card">
-			<h2><?php esc_html_e( '6-Language Living EU EAA / BFSG / RGAA Accessibility Statement', 'barrierlens' ); ?></h2>
+			<h2><?php esc_html_e( 'Accessibility statement · EAA / BFSG / RGAA', 'barrierlens' ); ?></h2>
 			<p class="barrierlens-muted"><?php esc_html_e( 'Shortcodes: [barrierlens_statement] and [barrierlens_feedback] (Solo+). Full conformance wording is never output unless manual sign-off is explicitly confirmed with reviewer name and date.', 'barrierlens' ); ?></p>
 
 			<div class="bl-controls">
@@ -690,7 +694,7 @@ class BarrierLens_Admin {
 
 		<section class="bl-card">
 			<h3><?php esc_html_e( 'Barrier Feedback Inbox ([barrierlens_feedback], Solo+)', 'barrierlens' ); ?></h3>
-			<div class="bl-table-scroll">
+			<div class="bl-table-scroll" tabindex="0">
 				<table class="widefat striped">
 					<thead>
 						<tr>
@@ -790,7 +794,7 @@ class BarrierLens_Admin {
 
 		<section class="bl-card">
 			<h2><?php esc_html_e( 'Ignore Ledger Audit Trail (Solo+)', 'barrierlens' ); ?></h2>
-			<div class="bl-table-scroll">
+			<div class="bl-table-scroll" tabindex="0">
 				<table class="widefat striped">
 					<thead>
 						<tr>

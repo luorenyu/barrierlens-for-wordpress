@@ -2,10 +2,13 @@
 .barrierlens-feedback-section {
 	max-width: 780px;
 	margin: 24px 0;
-	padding: 24px;
+	padding: clamp(16px, 4vw, 34px);
+	box-sizing: border-box;
+	overflow-wrap: anywhere;
 	background: #ffffff;
-	color: #0f172a;
-	border: 1px solid #cbd5e1;
+	color: #11282c;
+	border: 1px solid #c8d7d4;
+	border-top: 4px solid #0b5d56;
 	border-radius: 8px;
 	line-height: 1.65;
 	font-size: 16px;
@@ -14,13 +17,17 @@
 .barrierlens-statement h2,
 .barrierlens-feedback-section h2 {
 	margin-top: 0;
-	color: #0f172a;
+	font: 500 clamp(1.65rem, 4vw, 2.2rem)/1.2 Georgia, serif;
+	letter-spacing: -.024em;
+	color: #11282c;
 }
 
 .barrierlens-statement h3 {
-	margin-top: 24px;
+	margin-top: 30px;
+	font-size: 1.15em;
+	font-weight: 600;
 	margin-bottom: 8px;
-	color: #0f172a;
+	color: #11282c;
 	border-bottom: 1px solid #e2e8f0;
 	padding-bottom: 4px;
 }
@@ -28,8 +35,8 @@
 .barrierlens-statement-caveat,
 .barrierlens-statement-note {
 	padding: 12px 14px;
-	background: #f8fafc;
-	border-left: 4px solid #0f766e;
+	background: #eff6f3;
+	border-left: 4px solid #0b5d56;
 	border-radius: 4px;
 	font-size: 14px;
 }
@@ -38,6 +45,7 @@
 .barrierlens-feedback-section a {
 	color: #0f5f59;
 	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 .barrierlens-feedback-form .barrierlens-field {
@@ -48,7 +56,7 @@
 	display: block;
 	font-weight: 600;
 	margin-bottom: 6px;
-	color: #0f172a;
+	color: #11282c;
 }
 
 .barrierlens-feedback-form input[type="text"],
@@ -59,7 +67,7 @@
 	min-height: 44px;
 	padding: 10px 12px;
 	font-size: 16px;
-	color: #0f172a;
+	color: #11282c;
 	background: #ffffff;
 	border: 1px solid #64748b;
 	border-radius: 6px;
@@ -68,20 +76,22 @@
 
 .barrierlens-feedback-form :focus-visible,
 .barrierlens-statement a:focus-visible {
-	outline: 3px solid #0f766e;
+	outline: 3px solid #0b5d56;
 	outline-offset: 2px;
 }
 
 .barrierlens-feedback-btn {
 	min-height: 44px;
 	padding: 10px 22px;
-	background: #0f766e;
+	background: #0b5d56;
 	color: #ffffff;
 	font-size: 16px;
 	font-weight: 600;
 	border: 0;
 	border-radius: 6px;
 	cursor: pointer;
+	line-height: 1.4;
+	white-space: normal;
 }
 
 .barrierlens-feedback-btn:hover {

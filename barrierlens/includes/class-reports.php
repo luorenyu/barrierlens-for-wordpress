@@ -164,7 +164,7 @@ class BarrierLens_Reports {
 		$h      = 240;
 		$pad_l  = 46;
 		$pad_r  = 20;
-		$pad_t  = 20;
+		$pad_t  = 30;
 		$pad_b  = 38;
 		$plot_w = $w - $pad_l - $pad_r;
 		$plot_h = $h - $pad_t - $pad_b;
@@ -206,8 +206,12 @@ class BarrierLens_Reports {
 
 		$svg  = '<svg class="barrierlens-trend-svg" viewBox="0 0 ' . $w . ' ' . $h . '" role="img" aria-label="' . esc_attr( $title_txt ) . '" width="100%" height="240" xmlns="http://www.w3.org/2000/svg">';
 		$svg .= '<title>' . esc_html( $title_txt ) . '</title>';
-		$svg .= '<desc>' . esc_html( sprintf( 'Shows %d scan snapshots from %s to %s.', $count, $first_date, $last_date ) ) . '</desc>';
+		$svg .= '<desc>' . esc_html( sprintf( 'Shows %d scan snapshots from %s to %s. Latest scan: %d findings, %d critical or serious.', $count, $first_date, $last_date, $points[ $count - 1 ]['total'], $points[ $count - 1 ]['crit_ser'] ) ) . '</desc>';
 		$svg .= $grid;
+		$svg .= '<line x1="230" y1="10" x2="255" y2="10" stroke="' . esc_attr( $accent ) . '" stroke-width="3" />';
+		$svg .= '<text x="262" y="14" font-size="12" fill="#354c53">' . esc_html( __( 'All findings', 'barrierlens' ) ) . '</text>';
+		$svg .= '<line x1="360" y1="10" x2="385" y2="10" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,4" />';
+		$svg .= '<text x="392" y="14" font-size="12" fill="#354c53">' . esc_html( __( 'Critical and serious', 'barrierlens' ) ) . '</text>';
 		if ( $count > 1 ) {
 			$svg .= '<polyline fill="none" stroke="' . esc_attr( $accent ) . '" stroke-width="2.5" points="' . esc_attr( implode( ' ', $total_coords ) ) . '" />';
 			$svg .= '<polyline fill="none" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,4" points="' . esc_attr( implode( ' ', $cs_coords ) ) . '" />';
@@ -246,6 +250,7 @@ class BarrierLens_Reports {
 				'y2'           => true,
 				'stroke'       => true,
 				'stroke-width' => true,
+				'stroke-dasharray' => true,
 			),
 			'polyline' => array(
 				'fill'             => true,
@@ -324,34 +329,13 @@ class BarrierLens_Reports {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title><?php echo esc_html( $brand_title . ' — WCAG 2.2 Accessibility Audit Report' ); ?></title>
-<style>
-	:root { --accent: <?php echo esc_attr( $accent ); ?>; --ink: #0f172a; --muted: #475569; --line: #cbd5e1; }
-	* { box-sizing: border-box; }
-	body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); margin: 0; padding: 32px; background: #fff; line-height: 1.5; font-size: 13px; }
-	.toolbar { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 24px; }
-	.toolbar button { background: var(--accent); color: #fff; border: 0; padding: 10px 18px; border-radius: 4px; font-weight: 600; cursor: pointer; }
-	.report-header { border-bottom: 3px solid var(--accent); padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-	.report-header img { max-height: 48px; width: auto; }
-	h1 { font-size: 24px; margin: 0 0 4px; }
-	h2 { font-size: 17px; margin: 24px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; color: var(--accent); }
-	.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
-	.kpi { border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 12px; border-radius: 4px; break-inside: avoid; }
-	.kpi strong { display: block; font-size: 22px; }
-	.kpi span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-	.disclosure { background: #fefce8; border: 1px solid #fde047; padding: 12px 14px; border-radius: 4px; margin: 16px 0; break-inside: avoid; }
-	table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
-	th, td { border: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; word-break: break-word; }
-	th { background: #f1f5f9; font-weight: 600; }
-	tr { break-inside: avoid; }
-	.page-break { page-break-before: always; break-before: page; }
-	.sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
-	.sig-box { border-bottom: 1px solid #334155; padding-top: 28px; color: var(--muted); font-size: 12px; }
-	.footer-note { margin-top: 32px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
-	@page { margin: 14mm; size: A4; }
-	@media print { .toolbar { display: none !important; } body { padding: 0; } }
-</style>
+<?php
+// Standalone print document. Output only the report handle, without admin chrome.
+wp_enqueue_style( 'barrierlens-print-report', BARRIERLENS_URL . 'assets/css/print-report.css', array(), BARRIERLENS_VERSION );
+wp_print_styles( array( 'barrierlens-print-report' ) );
+?>
 </head>
-<body>
+<body class="barrierlens-report" style="--accent:<?php echo esc_attr( $accent ); ?>;">
 <div class="toolbar">
 	<button type="button" onclick="window.print();"><?php esc_html_e( 'Print / Save as PDF', 'barrierlens' ); ?></button>
 	<span><?php esc_html_e( 'Uses your browser print dialog locally — zero data leaves this server.', 'barrierlens' ); ?></span>
@@ -372,7 +356,7 @@ class BarrierLens_Reports {
 	<h2><?php esc_html_e( 'Executive Summary', 'barrierlens' ); ?></h2>
 	<p><?php echo nl2br( esc_html( (string) $branding['executive_summary'] ) ); ?></p>
 	<div class="disclosure">
-		<strong><?php esc_html_e( 'Scope & Manual Testing Disclosure:', 'barrierlens' ); ?></strong>
+		<strong><?php esc_html_e( 'Scope of this report.', 'barrierlens' ); ?></strong>
 		<?php esc_html_e( 'Automated browser and PHP checks typically identify approximately 30–50% of WCAG 2.2 issues. This report does not certify legal compliance or eliminate litigation risk. Manual keyboard navigation, screen-reader testing, media caption review, and document verification are required (see the Sign-Off Checklist on the final page).', 'barrierlens' ); ?>
 	</div>
 
@@ -382,7 +366,7 @@ class BarrierLens_Reports {
 		<div class="kpi"><span><?php esc_html_e( 'Moderate / Minor', 'barrierlens' ); ?></span><strong><?php echo esc_html( (string) ( $scan ? ( (int) $scan['issues_moderate'] + (int) $scan['issues_minor'] ) : 0 ) ); ?></strong></div>
 		<div class="kpi"><span><?php esc_html_e( 'Heuristic Score*', 'barrierlens' ); ?></span><strong><?php echo esc_html( (string) ( $scan ? $scan['score'] : 100 ) ); ?>/100</strong></div>
 	</div>
-	<p style="font-size:11px;color:#475569;">* <?php esc_html_e( 'Automated checks only. Four-bucket active counts:', 'barrierlens' ); ?>
+	<p style="font-size:11px;color:#475569;">* <?php esc_html_e( 'Automated checks only. Active findings in this report:', 'barrierlens' ); ?>
 		Content: <?php echo esc_html( (string) $buckets['content'] ); ?> |
 		Theme: <?php echo esc_html( (string) $buckets['theme'] ); ?> |
 		Plugin: <?php echo esc_html( (string) $buckets['plugin'] ); ?> |
@@ -397,7 +381,7 @@ class BarrierLens_Reports {
 
 <section>
 	<h2><?php esc_html_e( 'Detailed Automated Findings', 'barrierlens' ); ?></h2>
-	<table>
+	<table class="findings">
 		<thead>
 			<tr>
 				<th><?php esc_html_e( 'Severity', 'barrierlens' ); ?></th>
@@ -427,7 +411,7 @@ class BarrierLens_Reports {
 
 <section class="page-break">
 	<h2><?php esc_html_e( 'Appendix A: Media Library PDF/UA Inspection Summary', 'barrierlens' ); ?></h2>
-	<table>
+	<table class="pdf-inventory">
 		<thead>
 			<tr>
 				<th><?php esc_html_e( 'File', 'barrierlens' ); ?></th>
@@ -487,13 +471,13 @@ class BarrierLens_Reports {
 	</table>
 </section>
 
-<section class="page-break">
+<section class="page-break checklist">
 	<h2><?php esc_html_e( 'Manual Keyboard & Screen-Reader Sign-Off Checklist', 'barrierlens' ); ?></h2>
 	<p><?php esc_html_e( 'Complete every manual verification item below before signing off an accessibility statement update:', 'barrierlens' ); ?></p>
 	<table>
 		<thead>
 			<tr>
-				<th style="width:42px;"><?php esc_html_e( 'Done', 'barrierlens' ); ?></th>
+				<th><?php esc_html_e( 'Done', 'barrierlens' ); ?></th>
 				<th><?php esc_html_e( 'Manual Check (WCAG 2.2 AA)', 'barrierlens' ); ?></th>
 				<th><?php esc_html_e( 'Notes / Evidence', 'barrierlens' ); ?></th>
 			</tr>

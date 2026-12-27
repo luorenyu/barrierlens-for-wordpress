@@ -234,6 +234,16 @@
 		if (!tbody) return;
 		tbody.innerHTML = '';
 
+		var loadedCount = document.getElementById('bl-loaded-count');
+		if (loadedCount) loadedCount.textContent = String((issues || []).length);
+		// Count only active records in the loaded list, independent of table filters.
+		document.querySelectorAll('.barrierlens-wrap [data-bl-source]').forEach(function (counter) {
+			var count = (issues || []).filter(function (row) {
+				return !Number(row.is_ignored) && row.bucket === counter.dataset.blSource;
+			}).length;
+			counter.textContent = String(count);
+		});
+
 		var bucketFilter = (document.getElementById('bl-filter-bucket') || {}).value || '';
 		var impactFilter = (document.getElementById('bl-filter-impact') || {}).value || '';
 
@@ -263,7 +273,7 @@
 			badge.className = 'bl-badge bl-badge-' + (row.impact || 'moderate');
 			badge.textContent = (row.impact || 'moderate').toUpperCase();
 			tdImp.appendChild(badge);
-			if (row.is_ignored) {
+			if (Number(row.is_ignored)) {
 				var ign = document.createElement('span');
 				ign.className = 'bl-badge bl-badge-ignored';
 				ign.textContent = 'IGNORED';
@@ -302,7 +312,7 @@
 			}
 
 			var tdAct = document.createElement('td');
-			if (cfg.canIgnore && !row.is_ignored) {
+			if (cfg.canIgnore && !Number(row.is_ignored)) {
 				var ignBtn = document.createElement('button');
 				ignBtn.type = 'button';
 				ignBtn.className = 'button button-small bl-ignore-btn';
@@ -392,7 +402,7 @@
 			} else if (d.done) {
 				var modeLabel = activeCrawl.mode === 'popup' ? ('tab fallback (' + activeCrawl.tabsOpened + ' tab reused)') : 'iframe';
 				cleanupAllHandles();
-				setStatus('bl-scan-status', 'Scan complete via ' + modeLabel + '! Audited ' + d.scan.pages_scanned + ' page(s). Remember: automated checks catch ~30–50% of WCAG issues.', false);
+				setStatus('bl-scan-status', 'Scan complete via ' + modeLabel + '. Audited ' + d.scan.pages_scanned + (Number(d.scan.pages_scanned) === 1 ? ' page.' : ' pages.'), false);
 			}
 		});
 	}
@@ -541,6 +551,7 @@
 			}
 
 			if (target.classList.contains('bl-bug-draft-btn')) {
+				draftTrigger = target;
 				var issueId = target.getAttribute('data-issue-id');
 				postAjax('barrierlens_vendor_bug_draft', { issue_id: issueId }).then(function (res) {
 					if (!res || !res.success) {
@@ -558,25 +569,38 @@
 			}
 		});
 
+		var draftTrigger;
+		var draftDialog = document.getElementById('bl-draft-modal');
 		var copyDraftBtn = document.getElementById('bl-copy-draft-btn');
-		if (copyDraftBtn) {
-			copyDraftBtn.addEventListener('click', function () {
-				var area = document.getElementById('bl-draft-textarea');
-				if (!area) return;
-				area.select();
-				if (navigator.clipboard && navigator.clipboard.writeText) {
-					navigator.clipboard.writeText(area.value);
-				}
-				copyDraftBtn.textContent = 'Copied!';
-				setTimeout(function () { copyDraftBtn.textContent = 'Copy Markdown'; }, 1800);
-			});
-		}
-
 		var closeModalBtn = document.getElementById('bl-close-draft-btn');
-		if (closeModalBtn) {
+		var draftText = document.getElementById('bl-draft-textarea');
+		if (draftDialog && copyDraftBtn && closeModalBtn && draftText) {
+			var copyTimer;
+			copyDraftBtn.addEventListener('click', async function () {
+				draftText.select();
+				clearTimeout(copyTimer);
+				try {
+					await navigator.clipboard.writeText(draftText.value);
+					copyDraftBtn.textContent = 'Copied';
+				} catch (error) {
+					copyDraftBtn.textContent = 'Text selected. Copy manually.';
+				}
+				copyTimer = setTimeout(function () { copyDraftBtn.textContent = 'Copy Markdown'; }, 2000);
+			});
 			closeModalBtn.addEventListener('click', function () {
-				var modal = document.getElementById('bl-draft-modal');
-				if (modal) modal.hidden = true;
+				draftDialog.hidden = true;
+				if (draftTrigger) draftTrigger.focus();
+			});
+			draftDialog.addEventListener('keydown', function (event) {
+				if (event.key === 'Escape') closeModalBtn.click();
+				if (event.key !== 'Tab') return;
+				if (event.shiftKey && event.target === draftText) {
+					event.preventDefault();
+					closeModalBtn.focus();
+				} else if (!event.shiftKey && event.target === closeModalBtn) {
+					event.preventDefault();
+					draftText.focus();
+				}
 			});
 		}
 

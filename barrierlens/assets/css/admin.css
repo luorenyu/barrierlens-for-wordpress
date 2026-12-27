@@ -1,22 +1,24 @@
 /* Scoped semantic CSS tokens under .barrierlens-wrap (zero WP Admin global leakage). */
 .barrierlens-wrap {
-	--bl-bg: #f8fafc;
+	--bl-bg: #f4f7f6;
 	--bl-surface: #ffffff;
-	--bl-ink: #0f172a;
-	--bl-muted: #475569;
-	--bl-border: #cbd5e1;
-	--bl-border-soft: #e2e8f0;
-	--bl-accent: #0f766e;
-	--bl-accent-dark: #0d625c;
+	--bl-ink: #11282c;
+	--bl-muted: #465d63;
+	--bl-border: #c8d5d4;
+	--bl-border-soft: #dce5e2;
+	--bl-accent: #0b5d56;
+	--bl-accent-dark: #084742;
 	--bl-crit: #b91c1c;
 	--bl-crit-bg: #fef2f2;
-	--bl-ser: #c2410c;
+	--bl-ser: #954507;
 	--bl-ser-bg: #fff7ed;
-	--bl-mod: #a16207;
+	--bl-mod: #824905;
 	--bl-mod-bg: #fefce8;
 	--bl-ok: #065f46;
 	--bl-ok-bg: #ecfdf5;
-	--bl-radius: 8px;
+	--bl-radius: 10px;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
 	max-width: 1220px;
 	margin: 20px 20px 24px 0;
 	color: var(--bl-ink);
@@ -28,81 +30,64 @@
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 12px;
-	padding: 18px 20px;
-	background: var(--bl-surface);
-	border: 1px solid var(--bl-border);
-	border-left: 4px solid var(--bl-accent);
-	border-radius: var(--bl-radius);
-	margin-bottom: 16px;
+	padding: 18px 24px;
+	background: #102529;
+	color: #c6ddd9;
+	border-radius: var(--bl-radius) var(--bl-radius) 0 0;
 }
-
 .barrierlens-wrap .bl-header h1 {
-	margin: 0 0 4px;
+	margin: 0 0 6px;
 	padding: 0;
-	font-size: 22px;
-	color: var(--bl-ink);
+	font-size: 26px;
+	font-weight: 600;
+	letter-spacing: -.035em;
+	color: #fff;
 }
-
 .barrierlens-wrap .bl-tier-pill {
 	display: inline-block;
-	padding: 4px 10px;
-	border-radius: 999px;
-	background: var(--bl-ink);
-	color: #fff;
-	font-size: 11px;
-	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	padding: 5px 10px;
+	border: 1px solid #497875;
+	color: #a9ecdb;
+	border-radius: 5px;
+	font: 600 11px/1.4 ui-monospace, monospace;
+	letter-spacing: .06em;
 }
-
+.barrierlens-wrap .bl-disclosure {
+	background: #e2f0ec;
+	color: #244b48;
+	padding: 11px 24px;
+	border-radius: 0 0 var(--bl-radius) var(--bl-radius);
+	line-height: 1.55;
+}
 .barrierlens-wrap .bl-tabs {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
-	border-bottom: 1px solid var(--bl-border);
-	margin-bottom: 18px;
+	gap: 0 6px;
+	border-bottom: 1px solid #bacbc8;
+	margin: 10px 0 16px;
 }
-
 .barrierlens-wrap .bl-tab {
-	padding: 10px 14px;
+	padding: 13px 11px;
 	text-decoration: none;
 	color: var(--bl-muted);
 	font-weight: 600;
-	border: 1px solid transparent;
-	border-bottom: 0;
-	border-radius: 6px 6px 0 0;
-	background: transparent;
+	border-bottom: 3px solid transparent;
+	transition: color .16s ease, border-color .16s ease;
 }
-
-.barrierlens-wrap .bl-tab.is-active {
-	color: var(--bl-accent);
-	background: var(--bl-surface);
-	border-color: var(--bl-border);
-	margin-bottom: -1px;
-}
-
+.barrierlens-wrap .bl-tab:hover { color: var(--bl-accent-dark); border-color: #83a7a0; }
+.barrierlens-wrap .bl-tab.is-active { color: var(--bl-accent); border-color: currentColor; }
 .barrierlens-wrap .bl-card {
 	background: var(--bl-surface);
 	border: 1px solid var(--bl-border);
 	border-radius: var(--bl-radius);
-	padding: 18px 20px;
+	padding: 22px 24px;
 	margin-bottom: 16px;
+	box-shadow: 0 2px 5px #0b393309;
 }
-
 .barrierlens-wrap .bl-card h2,
-.barrierlens-wrap .bl-card h3 {
-	margin-top: 0;
-}
-
-.barrierlens-wrap .bl-disclosure {
-	background: var(--bl-mod-bg);
-	border: 1px solid #fde047;
-	border-radius: 6px;
-	padding: 10px 14px;
-	margin-bottom: 16px;
-	font-size: 13px;
-}
-
+.barrierlens-wrap .bl-card h3 { margin: 0 0 8px; color: var(--bl-ink); line-height: 1.3; }
+.barrierlens-wrap .bl-card h2 { font-size: 20px; letter-spacing: -.024em; }
+.barrierlens-wrap .bl-card h2 + p { margin-top: 0; }
 .barrierlens-wrap .bl-proxy-box {
 	background: var(--bl-ser-bg);
 	border: 1px solid #fdba74;
@@ -121,15 +106,15 @@
 .barrierlens-wrap .bl-kpi {
 	background: var(--bl-bg);
 	border: 1px solid var(--bl-border-soft);
-	border-top: 3px solid var(--bl-accent);
+	border-left: 3px solid var(--bl-accent);
 	border-radius: 6px;
 	padding: 12px 14px;
 }
 
-.barrierlens-wrap .bl-kpi.is-crit { border-top-color: var(--bl-crit); }
-.barrierlens-wrap .bl-kpi.is-ser { border-top-color: var(--bl-ser); }
+.barrierlens-wrap .bl-kpi.is-crit { border-left-color: var(--bl-crit); }
+.barrierlens-wrap .bl-kpi.is-ser { border-left-color: var(--bl-ser); }
 .barrierlens-wrap .bl-kpi span { display: block; font-size: 11px; text-transform: uppercase; color: var(--bl-muted); font-weight: 600; }
-.barrierlens-wrap .bl-kpi strong { display: block; font-size: 24px; margin-top: 4px; color: var(--bl-ink); }
+.barrierlens-wrap .bl-kpi strong { display: block; font-size: 26px; line-height: 1.2; letter-spacing: -.025em; margin-top: 6px; color: var(--bl-ink); }
 
 .barrierlens-wrap .bl-controls {
 	display: flex;
@@ -141,11 +126,12 @@
 
 .barrierlens-wrap .bl-controls input[type="url"],
 .barrierlens-wrap .bl-controls input[type="text"] {
-	min-width: 280px;
+	flex: 1 1 225px;
+	min-width: min(100%, 190px);
 }
 
 .barrierlens-wrap .bl-progress-track {
-	height: 10px;
+	height: 6px;
 	background: var(--bl-border-soft);
 	border-radius: 999px;
 	overflow: hidden;
@@ -159,6 +145,7 @@
 }
 
 .barrierlens-wrap .bl-status-line {
+	line-height: 1.5;
 	font-size: 13px;
 	font-weight: 500;
 	margin: 8px 0;
@@ -188,7 +175,7 @@
 .barrierlens-wrap .bl-badge-fail,
 .barrierlens-wrap .bl-badge-error,
 .barrierlens-wrap .bl-badge-encrypted { background: var(--bl-crit-bg); color: var(--bl-crit); border: 1px solid #fecaca; }
-.barrierlens-wrap .bl-badge-ignored { background: #e2e8f0; color: #334155; }
+.barrierlens-wrap .bl-badge-ignored { background: #dce5e2; color: #334155; }
 
 .barrierlens-wrap .bl-cell-url {
 	font-size: 11px;
@@ -226,6 +213,10 @@
 }
 
 .barrierlens-wrap .bl-modal-inner {
+	box-sizing: border-box;
+	max-height: 85dvh;
+	overflow: auto;
+	overscroll-behavior: contain;
 	background: #fff;
 	border-radius: 8px;
 	padding: 20px;
@@ -242,7 +233,10 @@
 }
 
 .barrierlens-wrap .bl-stmt-preview {
-	padding: 14px 18px;
+	padding: 20px 24px;
+	font-size: 15px;
+	line-height: 1.65;
+	border-top: 3px solid var(--bl-accent);
 	border: 1px solid var(--bl-border-soft);
 	border-radius: 6px;
 	background: var(--bl-bg);
@@ -266,7 +260,87 @@
 	padding: 8px 0;
 }
 
-.barrierlens-wrap :focus-visible {
-	outline: 3px solid var(--bl-accent);
+.barrierlens-wrap .bl-sources-title { padding-top: 4px; font-size: 13px; }
+.barrierlens-wrap .bl-sources-title small { font-weight: 400; color: var(--bl-muted); font-size: 12px; }
+.barrierlens-wrap .bl-sources {
+	display: grid;
+	grid-template-columns: repeat(4,minmax(0,1fr));
+	gap: 10px;
+	margin: 0;
+}
+.barrierlens-wrap .bl-sources div {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 6px;
+	background: #eaf3f0;
+	color: #174843;
+	border-radius: 6px;
+	padding: 12px 14px;
+	font-weight: 500;
+}
+.barrierlens-wrap .bl-sources dd { margin: 0; font-size: 18px; font-weight: 650; }
+.barrierlens-wrap .bl-kpi.is-crit strong { color: var(--bl-crit); }
+.barrierlens-wrap .bl-kpi.is-ser strong { color: var(--bl-ser); }
+.barrierlens-wrap .bl-card .button, .barrierlens-wrap .bl-modal .button, .barrierlens-metabox .button {
+	min-height: 36px;
+	padding: 2px 12px;
+	border: 1px solid #72948e;
+	border-radius: 6px;
+	color: #095c55;
+	background: white;
+	font-weight: 550;
+	box-shadow: none;
+	white-space: normal;
+	line-height: 30px;
+	transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.barrierlens-wrap .button:hover, .barrierlens-metabox .button:hover { background: #eaf3f0; color: #084742; border-color: currentColor; }
+.barrierlens-wrap .bl-card .button-primary, .barrierlens-wrap .bl-modal .button-primary, .barrierlens-metabox .button-primary { background: #0b5d56; border-color: #0b5d56; color: white; }
+.barrierlens-wrap .button-primary:hover, .barrierlens-metabox .button-primary:hover { background: #084742; color: white; }
+.barrierlens-wrap .bl-card .button:disabled { cursor: wait; }
+.barrierlens-wrap .bl-card :is(input:not([type="checkbox"], [type="radio"], [type="submit"]),select,textarea) {
+	border-color: #798f8c;
+	border-radius: 5px;
+	min-height: 36px;
+	max-width: 100%;
+	color: var(--bl-ink);
+}
+.barrierlens-wrap .bl-form-grid { width: 100%; border-collapse: collapse; }
+.barrierlens-wrap .bl-form-grid tr + tr { border-top: 1px solid var(--bl-border-soft); }
+.barrierlens-wrap .bl-form-grid th { padding: 16px 16px 16px 0; }
+.barrierlens-wrap .bl-form-grid td { padding: 12px 0; }
+.barrierlens-wrap .bl-form-grid .regular-text { width: min(100%, 36em); }
+.barrierlens-wrap .bl-table-scroll { border-radius: 7px; border: 1px solid var(--bl-border); }
+.barrierlens-wrap .bl-table-scroll table { border: 0; min-width: 770px; box-shadow: none; }
+.barrierlens-wrap .bl-table-scroll th { background: #edf3f1; font-weight: 600; color: var(--bl-ink); }
+.barrierlens-wrap .bl-table-scroll :is(th,td) { padding: 12px; }
+.barrierlens-wrap .bl-table-scroll code { background: transparent; padding: 0; font: 12px/1.55 ui-monospace, monospace; color: #3a555a; }
+.barrierlens-wrap .bl-table-scroll td { color: #233c41; line-height: 1.55; }
+.barrierlens-wrap .bl-table-scroll tr:nth-child(odd) { background: #f9faf9; }
+.barrierlens-wrap .bl-table-scroll tbody tr:hover { background: #eef6f4; }
+.barrierlens-wrap .bl-table-scroll .button { margin: 2px 0; line-height: 24px; min-height: 30px; }
+.barrierlens-wrap .barrierlens-trend-svg { background: #f7faf9; padding: 16px; box-sizing: border-box; border-radius: 8px; height: auto; max-height: 310px; }
+.barrierlens-metabox { color: #1c373b; line-height: 1.6; }
+.barrierlens-metabox .description { color: #475f63; font-style: normal; }
+.barrierlens-metabox [role="status"]:not(:empty) { padding: 12px; background: #edf5f3; border-radius: 6px; }
+.barrierlens-wrap :focus-visible, .barrierlens-metabox :focus-visible {
+	outline: 3px solid #0b5d56;
 	outline-offset: 2px;
+}
+@media (max-width: 782px) {
+	.barrierlens-wrap { margin: 12px 10px 12px 0; }
+	.barrierlens-wrap .bl-card, .barrierlens-wrap .bl-header, .barrierlens-wrap .bl-disclosure { padding: 16px; }
+	.barrierlens-wrap .bl-tabs, .barrierlens-wrap .bl-kpi-grid, .barrierlens-wrap .bl-sources {
+		display: grid;
+		grid-template-columns: repeat(2,minmax(0,1fr));
+		gap: 6px;
+	}
+	.barrierlens-wrap .bl-tab { padding: 8px; }
+	.barrierlens-wrap .bl-form-grid :is(th,td) { display: block; width: auto; padding: 8px 0; }
+	.barrierlens-wrap .bl-controls > .button { flex: 1 1 auto; }
+	.barrierlens-wrap .bl-sources div { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.barrierlens-wrap *, .barrierlens-metabox * { transition: none !important; }
 }

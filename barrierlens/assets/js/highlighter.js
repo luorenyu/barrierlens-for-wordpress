@@ -19,7 +19,7 @@
 		var existing = document.getElementById('barrierlens-highlighter-root');
 		if (existing) existing.remove();
 
-		var root = makeEl('div', 'bl-hl-root');
+		var root = makeEl('div', 'barrierlens-highlighter bl-hl-root');
 		root.id = 'barrierlens-highlighter-root';
 		root.setAttribute('role', 'region');
 		root.setAttribute('aria-label', 'BarrierLens On-Page Accessibility Inspector');
@@ -40,7 +40,16 @@
 		panel.appendChild(note);
 
 		var list = makeEl('ul', 'bl-hl-list');
-		var badges = [];
+		var selected;
+		var flashTarget;
+		var flashTimer;
+		function clearFlash() {
+			clearTimeout(flashTimer);
+			if (flashTarget) {
+				flashTarget.removeAttribute('data-bl-focus-flash');
+				flashTarget.classList.remove('barrierlens-focus-flash');
+			}
+		}
 
 		result.issues.slice(0, 60).forEach(function (issue, idx) {
 			var num = idx + 1;
@@ -69,17 +78,21 @@
 					var tag = makeEl('span', 'bl-hl-box-tag', String(num));
 					badge.appendChild(tag);
 					root.appendChild(badge);
-					badges.push(badge);
 				}
 			}
 
 			btn.addEventListener('click', function () {
+				if (selected) selected.removeAttribute('aria-current');
+				selected = btn;
+				btn.setAttribute('aria-current', 'true');
+				clearFlash();
 				if (targetEl) {
-					targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+					targetEl.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' });
+					flashTarget = targetEl;
+					targetEl.classList.add('barrierlens-focus-flash');
 					targetEl.setAttribute('data-bl-focus-flash', '1');
-					setTimeout(function () {
-						targetEl.removeAttribute('data-bl-focus-flash');
-					}, 1800);
+					flashTimer = setTimeout(clearFlash, 1800);
 				}
 			});
 
@@ -95,13 +108,19 @@
 		root.appendChild(panel);
 		document.body.appendChild(root);
 
+		function onKey(ev) {
+			if (ev.key === 'Escape') close();
+		}
 		function close() {
+			clearFlash();
+			document.removeEventListener('keydown', onKey);
 			root.remove();
+			var trigger = document.querySelector('#wp-admin-bar-barrierlens-highlighter a');
+			if (trigger) trigger.focus({ preventScroll: true });
 		}
 		closeBtn.addEventListener('click', close);
-		document.addEventListener('keydown', function (ev) {
-			if (ev.key === 'Escape') close();
-		});
+		document.addEventListener('keydown', onKey);
+		panel.focus({ preventScroll: true });
 	}
 
 	function startHighlighter() {
