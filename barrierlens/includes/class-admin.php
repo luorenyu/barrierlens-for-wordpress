@@ -22,6 +22,7 @@ class BarrierLens_Admin {
 		add_action( 'admin_post_barrierlens_save_statement', array( __CLASS__, 'handle_save_statement' ) );
 		add_action( 'admin_post_barrierlens_save_branding', array( __CLASS__, 'handle_save_branding' ) );
 		add_action( 'admin_post_barrierlens_save_settings', array( __CLASS__, 'handle_save_settings' ) );
+		add_action( 'admin_post_barrierlens_save_safe_fixes', array( __CLASS__, 'handle_save_safe_fixes' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'register_metabox' ) );
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'enqueue_block_editor_assets' ) );
 		add_action( 'admin_bar_menu', array( __CLASS__, 'add_admin_bar_node' ), 90 );
@@ -117,21 +118,33 @@ class BarrierLens_Admin {
 					'tier'           => BarrierLens_License::get_tier(),
 					'canIgnore'      => BarrierLens_License::can_use( 'ignore_ledger' ),
 					'canVendorDraft' => BarrierLens_License::can_use( 'vendor_bug_draft' ),
+					'canBulkAlt'     => BarrierLens_License::can_use( 'bulk_alt_editor' ),
+					'canThemeScan'   => BarrierLens_License::can_use( 'theme_source_scan' ),
 					'initialIssues'  => $initial_issues,
 				)
 			);
 		}
 
 		if ( 'post.php' === $hook || 'post-new.php' === $hook ) {
+			$screen   = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+			$is_block = $screen && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor();
 			wp_enqueue_style( 'barrierlens-admin', BARRIERLENS_URL . 'assets/css/admin.css', array(), BARRIERLENS_VERSION );
-			wp_enqueue_script( 'barrierlens-editor-prepublish', BARRIERLENS_URL . 'assets/js/editor-prepublish.js', array(), BARRIERLENS_VERSION, true );
-			wp_localize_script(
-				'barrierlens-editor-prepublish',
-				'barrierlensEditorConfig',
-				array(
-					'dashboardUrl' => admin_url( 'admin.php?page=barrierlens' ),
-				)
-			);
+			if ( ! $is_block ) {
+				$settings      = get_option( 'barrierlens_settings', array() );
+				$block_on_crit = is_array( $settings ) && ! empty( $settings['block_publish_on_critical'] );
+				$site_lang     = function_exists( 'determine_locale' ) ? strtolower( substr( (string) determine_locale(), 0, 2 ) ) : 'en';
+				wp_enqueue_script( 'barrierlens-editor-prepublish', BARRIERLENS_URL . 'assets/js/editor-prepublish.js', array(), BARRIERLENS_VERSION, true );
+				wp_localize_script(
+					'barrierlens-editor-prepublish',
+					'barrierlensEditorConfig',
+					array(
+						'dashboardUrl'            => admin_url( 'admin.php?page=barrierlens' ),
+						'blockPublishOnCritical'  => $block_on_crit,
+						'canOverridePublishBlock' => current_user_can( 'manage_options' ),
+						'siteLang'                => $site_lang,
+					)
+				);
+			}
 		}
 	}
 
@@ -139,10 +152,13 @@ class BarrierLens_Admin {
 	 * Enqueue Gutenberg pre-publish panel dependencies cleanly.
 	 */
 	public static function enqueue_block_editor_assets() {
+		$settings      = get_option( 'barrierlens_settings', array() );
+		$block_on_crit = is_array( $settings ) && ! empty( $settings['block_publish_on_critical'] );
+		$site_lang     = function_exists( 'determine_locale' ) ? strtolower( substr( (string) determine_locale(), 0, 2 ) ) : 'en';
 		wp_enqueue_script(
 			'barrierlens-editor-prepublish',
 			BARRIERLENS_URL . 'assets/js/editor-prepublish.js',
-			array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-data' ),
+			array( 'wp-plugins', 'wp-editor', 'wp-edit-post', 'wp-element', 'wp-data' ),
 			BARRIERLENS_VERSION,
 			true
 		);
@@ -150,7 +166,10 @@ class BarrierLens_Admin {
 			'barrierlens-editor-prepublish',
 			'barrierlensEditorConfig',
 			array(
-				'dashboardUrl' => admin_url( 'admin.php?page=barrierlens' ),
+				'dashboardUrl'            => admin_url( 'admin.php?page=barrierlens' ),
+				'blockPublishOnCritical'  => $block_on_crit,
+				'canOverridePublishBlock' => current_user_can( 'manage_options' ),
+				'siteLang'                => $site_lang,
 			)
 		);
 	}
@@ -189,6 +208,17 @@ class BarrierLens_Admin {
 			<button type="button" class="button button-secondary" id="barrierlens-metabox-check-btn"><?php esc_html_e( 'Run Pre-Publish Check', 'barrierlens' ); ?></button>
 		</p>
 		<div id="barrierlens-metabox-results" role="status" aria-live="polite"></div>
+		<?php
+		$mb_settings = get_option( 'barrierlens_settings', array() );
+		if ( is_array( $mb_settings ) && ! empty( $mb_settings['block_publish_on_critical'] ) && current_user_can( 'manage_options' ) ) :
+			?>
+			<p>
+				<label>
+					<input type="checkbox" id="barrierlens-override-publish" value="1" />
+					<?php esc_html_e( 'Admin override: allow publish despite critical findings', 'barrierlens' ); ?>
+				</label>
+			</p>
+		<?php endif; ?>
 		<?php if ( $permalink && 'publish' === $post->post_status ) : ?>
 			<p>
 				<a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( BarrierLens_Scanner_Ajax::build_highlighter_url( $permalink ) ); ?>">
@@ -231,6 +261,7 @@ class BarrierLens_Admin {
 				'custom_known_limitations' => isset( $_POST['custom_known_limitations'] ) ? sanitize_textarea_field( wp_unslash( $_POST['custom_known_limitations'] ) ) : '',
 				'disproportionate_burden'  => isset( $_POST['disproportionate_burden'] ) ? sanitize_textarea_field( wp_unslash( $_POST['disproportionate_burden'] ) ) : '',
 				'include_live_barriers'    => ! empty( $_POST['include_live_barriers'] ),
+				'auto_detect_language'     => ! empty( $_POST['auto_detect_language'] ),
 				'de_market_surveillance'   => isset( $_POST['de_market_surveillance'] ) ? sanitize_textarea_field( wp_unslash( $_POST['de_market_surveillance'] ) ) : $current['de_market_surveillance'],
 				'de_conciliation_body'     => isset( $_POST['de_conciliation_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['de_conciliation_body'] ) ) : $current['de_conciliation_body'],
 				'fr_defenseur_des_droits'  => isset( $_POST['fr_defenseur_des_droits'] ) ? sanitize_textarea_field( wp_unslash( $_POST['fr_defenseur_des_droits'] ) ) : $current['fr_defenseur_des_droits'],
@@ -283,9 +314,10 @@ class BarrierLens_Admin {
 		check_admin_referer( 'barrierlens_save_settings' );
 
 		$data = array(
-			'digest_email'           => isset( $_POST['digest_email'] ) ? sanitize_email( wp_unslash( $_POST['digest_email'] ) ) : get_option( 'admin_email' ),
-			'digest_max_pages'       => isset( $_POST['digest_max_pages'] ) ? max( 1, min( 50, absint( $_POST['digest_max_pages'] ) ) ) : 25,
-			'keep_data_on_uninstall' => ! empty( $_POST['keep_data_on_uninstall'] ),
+			'digest_email'              => isset( $_POST['digest_email'] ) ? sanitize_email( wp_unslash( $_POST['digest_email'] ) ) : get_option( 'admin_email' ),
+			'digest_max_pages'          => isset( $_POST['digest_max_pages'] ) ? max( 1, min( 50, absint( $_POST['digest_max_pages'] ) ) ) : 25,
+			'block_publish_on_critical' => ! empty( $_POST['block_publish_on_critical'] ),
+			'keep_data_on_uninstall'    => ! empty( $_POST['keep_data_on_uninstall'] ),
 		);
 		update_option( 'barrierlens_settings', $data, false );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'barrierlens', 'tab' => 'automation', 'saved' => '1' ), admin_url( 'admin.php' ) ) );
@@ -293,7 +325,25 @@ class BarrierLens_Admin {
 	}
 
 	/**
-	 * Render main BarrierLens WP Admin screen with 6 tabs.
+	 * Save 8 Opt-In Safe Automated Theme Fixes (100% Free).
+	 */
+	public static function handle_save_safe_fixes() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'barrierlens' ), 403 );
+		}
+		check_admin_referer( 'barrierlens_save_safe_fixes' );
+
+		$data = BarrierLens_Safe_Fixes::defaults();
+		foreach ( array_keys( $data ) as $key ) {
+			$data[ $key ] = ! empty( $_POST[ $key ] );
+		}
+		update_option( BarrierLens_Safe_Fixes::OPTION_KEY, $data, false );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'barrierlens', 'tab' => 'safefixes', 'saved' => '1' ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render main BarrierLens WP Admin screen with 8 tabs.
 	 */
 	public static function render_admin_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -303,6 +353,8 @@ class BarrierLens_Admin {
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'scanner'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tabs = array(
 			'scanner'    => __( 'Dashboard & Scanner', 'barrierlens' ),
+			'safefixes'  => __( 'Safe Fixes', 'barrierlens' ),
+			'alttext'    => __( 'Alt Text', 'barrierlens' ),
 			'pdfua'      => __( 'PDF/UA Media Inspector', 'barrierlens' ),
 			'statement'  => __( 'Accessibility Statement', 'barrierlens' ),
 			'reports'    => __( 'Reports, Trends & Ignores', 'barrierlens' ),
@@ -347,6 +399,10 @@ class BarrierLens_Admin {
 			<?php
 			if ( 'scanner' === $tab ) {
 				self::render_tab_scanner();
+			} elseif ( 'safefixes' === $tab ) {
+				self::render_tab_safe_fixes();
+			} elseif ( 'alttext' === $tab ) {
+				self::render_tab_alt_text();
 			} elseif ( 'pdfua' === $tab ) {
 				self::render_tab_pdfua();
 			} elseif ( 'statement' === $tab ) {
@@ -407,10 +463,14 @@ class BarrierLens_Admin {
 						</button>
 					<?php endif; ?>
 				<?php endif; ?>
+				<?php if ( BarrierLens_License::can_use( 'theme_source_scan' ) ) : ?>
+					<button type="button" class="button" id="bl-scan-theme-btn"><?php esc_html_e( 'Scan Active Theme Source (PHP/CSS)', 'barrierlens' ); ?></button>
+				<?php endif; ?>
 			</div>
+			<div id="bl-theme-scan-status" class="bl-status-line" role="status" aria-live="polite"></div>
 
 			<?php if ( ! $can_crawl ) : ?>
-				<p class="bl-lock-note"><?php esc_html_e( 'Single-page local audits are unlimited on Free. Upgrade to Solo ($59/yr) for resumable whole-site crawling across Posts, Pages, CPTs, Archives, and WooCommerce.', 'barrierlens' ); ?></p>
+				<p class="bl-lock-note"><?php esc_html_e( 'Single-page local audits are unlimited on Free. Upgrade to Solo ($59/yr) for resumable whole-site crawling and read-only active theme PHP/CSS source scanning.', 'barrierlens' ); ?></p>
 			<?php endif; ?>
 
 			<div class="bl-progress-track">
@@ -675,6 +735,7 @@ class BarrierLens_Admin {
 					<tr><th><label for="bl-st-lim"><?php esc_html_e( 'Known Limitations', 'barrierlens' ); ?></label></th><td><textarea class="large-text" rows="3" id="bl-st-lim" name="custom_known_limitations"><?php echo esc_textarea( (string) $s['custom_known_limitations'] ); ?></textarea></td></tr>
 					<tr><th><label for="bl-st-burden"><?php esc_html_e( 'Disproportionate Burden', 'barrierlens' ); ?></label></th><td><textarea class="large-text" rows="2" id="bl-st-burden" name="disproportionate_burden"><?php echo esc_textarea( (string) $s['disproportionate_burden'] ); ?></textarea></td></tr>
 					<tr><th><?php esc_html_e( 'Live Open Barriers', 'barrierlens' ); ?></th><td><label><input type="checkbox" name="include_live_barriers" value="1" <?php checked( ! empty( $s['include_live_barriers'] ) ); ?> <?php disabled( ! $is_paid ); ?> /> <?php esc_html_e( 'Include latest automated open barriers automatically (Solo+)', 'barrierlens' ); ?></label></td></tr>
+					<tr><th><?php esc_html_e( 'Auto-Detect Language', 'barrierlens' ); ?></th><td><label><input type="checkbox" name="auto_detect_language" value="1" <?php checked( ! empty( $s['auto_detect_language'] ) ); ?> <?php disabled( ! $is_paid ); ?> /> <?php esc_html_e( 'Auto-match Polylang / WPML / TranslatePress / WP locale on [barrierlens_statement] (also supported via lang="auto"; Solo+)', 'barrierlens' ); ?></label></td></tr>
 					<tr><th><label for="bl-st-de1"><?php esc_html_e( 'DE: Marktüberwachungsstelle (BFSG)', 'barrierlens' ); ?></label></th><td><textarea class="large-text" rows="2" id="bl-st-de1" name="de_market_surveillance"><?php echo esc_textarea( (string) $s['de_market_surveillance'] ); ?></textarea></td></tr>
 					<tr><th><label for="bl-st-de2"><?php esc_html_e( 'DE: Schlichtungsstelle BGG', 'barrierlens' ); ?></label></th><td><textarea class="large-text" rows="2" id="bl-st-de2" name="de_conciliation_body"><?php echo esc_textarea( (string) $s['de_conciliation_body'] ); ?></textarea></td></tr>
 					<tr><th><label for="bl-st-fr1"><?php esc_html_e( 'FR: Défenseur des droits', 'barrierlens' ); ?></label></th><td><textarea class="large-text" rows="2" id="bl-st-fr1" name="fr_defenseur_des_droits"><?php echo esc_textarea( (string) $s['fr_defenseur_des_droits'] ); ?></textarea></td></tr>
@@ -744,6 +805,8 @@ class BarrierLens_Admin {
 		$can_wl      = BarrierLens_License::can_use( 'white_label' );
 		$days        = ( isset( $_GET['days'] ) && 90 === (int) $_GET['days'] ) ? 90 : 30; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$csv_url     = wp_nonce_url( admin_url( 'admin-post.php?action=barrierlens_export_csv' ), 'barrierlens_export_csv' );
+		$xlsx_url    = wp_nonce_url( admin_url( 'admin-post.php?action=barrierlens_export_xlsx' ), 'barrierlens_export_xlsx' );
+		$can_xlsx    = BarrierLens_License::can_use( 'xlsx_export' );
 		$print_url   = wp_nonce_url( admin_url( 'admin-post.php?action=barrierlens_print_report' ), 'barrierlens_print_report' );
 		?>
 		<section class="bl-card">
@@ -753,6 +816,10 @@ class BarrierLens_Admin {
 					<a class="button button-secondary" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'Export Issues CSV (Formula-Safe)', 'barrierlens' ); ?></a>
 				<?php else : ?>
 					<span class="bl-lock-note"><?php esc_html_e( 'CSV Export requires Solo+.', 'barrierlens' ); ?></span>
+				<?php endif; ?>
+
+				<?php if ( $can_xlsx ) : ?>
+					<a class="button button-secondary" href="<?php echo esc_url( $xlsx_url ); ?>"><?php esc_html_e( 'Export Excel (.xlsx)', 'barrierlens' ); ?></a>
 				<?php endif; ?>
 
 				<?php if ( $can_pdf ) : ?>
@@ -832,9 +899,10 @@ class BarrierLens_Admin {
 	private static function render_tab_automation() {
 		$settings   = get_option( 'barrierlens_settings', array() );
 		$settings   = is_array( $settings ) ? $settings : array();
-		$email      = isset( $settings['digest_email'] ) ? $settings['digest_email'] : get_option( 'admin_email' );
-		$max_pages  = isset( $settings['digest_max_pages'] ) ? (int) $settings['digest_max_pages'] : 25;
-		$keep_data  = ! empty( $settings['keep_data_on_uninstall'] );
+		$email       = isset( $settings['digest_email'] ) ? $settings['digest_email'] : get_option( 'admin_email' );
+		$max_pages   = isset( $settings['digest_max_pages'] ) ? (int) $settings['digest_max_pages'] : 25;
+		$block_crit  = ! empty( $settings['block_publish_on_critical'] );
+		$keep_data   = ! empty( $settings['keep_data_on_uninstall'] );
 		$next_cron  = wp_next_scheduled( BarrierLens_Cron_Digest::HOOK );
 		$can_digest = BarrierLens_License::can_use( 'weekly_digest' );
 		?>
@@ -859,6 +927,12 @@ class BarrierLens_Admin {
 				<table class="bl-form-grid">
 					<tr><th><label for="bl-dig-email"><?php esc_html_e( 'Digest Recipient Email', 'barrierlens' ); ?></label></th><td><input class="regular-text" id="bl-dig-email" name="digest_email" type="email" value="<?php echo esc_attr( (string) $email ); ?>" /></td></tr>
 					<tr><th><label for="bl-dig-max"><?php esc_html_e( 'Max Pages per Weekly Check', 'barrierlens' ); ?></label></th><td><input class="small-text" id="bl-dig-max" name="digest_max_pages" type="number" min="1" max="50" value="<?php echo esc_attr( (string) $max_pages ); ?>" /></td></tr>
+					<tr>
+						<th><?php esc_html_e( 'Critical Publish-Block Gate', 'barrierlens' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="block_publish_on_critical" value="1" <?php checked( $block_crit ); ?> /> <?php esc_html_e( 'Lock post publishing in Gutenberg/Classic Editor when critical pre-publish errors exist (administrators can override).', 'barrierlens' ); ?></label>
+						</td>
+					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Data Cleanup on Uninstall', 'barrierlens' ); ?></th>
 						<td>
@@ -919,6 +993,115 @@ class BarrierLens_Admin {
 				<li><a href="https://github.com/luorenyu/barrierlens-for-wordpress/issues" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'GitHub Issue Tracker', 'barrierlens' ); ?></a></li>
 				<li><a href="mailto:xianyuhouse@gmail.com">xianyuhouse@gmail.com</a></li>
 			</ul>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Tab: 8 Opt-In Safe Automated Theme Fixes (100% Free).
+	 */
+	private static function render_tab_safe_fixes() {
+		$defs     = BarrierLens_Safe_Fixes::get_definitions();
+		$settings = BarrierLens_Safe_Fixes::get_settings();
+		$enabled  = 0;
+		foreach ( $settings as $val ) {
+			if ( $val ) {
+				++$enabled;
+			}
+		}
+		?>
+		<section class="bl-card">
+			<h2><?php esc_html_e( 'Safe Automated Theme Fixes (Opt-In · 100% Free)', 'barrierlens' ); ?></h2>
+			<p class="barrierlens-muted"><?php esc_html_e( 'All 8 fixes default to OFF. When all are disabled, BarrierLens injects zero frontend CSS, JS, or DOM nodes. No floating toolbar or overlay widget is ever loaded.', 'barrierlens' ); ?></p>
+
+			<div class="bl-kpi-grid">
+				<div class="bl-kpi"><span><?php esc_html_e( 'Active Fixes', 'barrierlens' ); ?></span><strong><?php echo esc_html( $enabled . '/8' ); ?></strong></div>
+				<div class="bl-kpi"><span><?php esc_html_e( 'Default Injection', 'barrierlens' ); ?></span><strong><?php echo esc_html( 0 === $enabled ? __( 'Zero', 'barrierlens' ) : __( 'Opt-In', 'barrierlens' ) ); ?></strong></div>
+			</div>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="barrierlens_save_safe_fixes" />
+				<?php wp_nonce_field( 'barrierlens_save_safe_fixes' ); ?>
+				<table class="bl-form-grid">
+					<?php foreach ( $defs as $key => $meta ) : ?>
+						<tr>
+							<th><label for="bl-fix-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $meta['label'] ); ?></label></th>
+							<td>
+								<label>
+									<input type="checkbox" id="bl-fix-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="1" <?php checked( ! empty( $settings[ $key ] ) ); ?> />
+									<?php echo esc_html( $meta['desc'] ); ?>
+								</label>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</table>
+				<?php submit_button( __( 'Save Safe Fixes', 'barrierlens' ) ); ?>
+			</form>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Tab: Centralized Media Library Bulk Alt-Text Editor.
+	 */
+	private static function render_tab_alt_text() {
+		$can_bulk = BarrierLens_License::can_use( 'bulk_alt_editor' );
+		?>
+		<section class="bl-card">
+			<h2><?php esc_html_e( 'Media Library Alt-Text Editor', 'barrierlens' ); ?></h2>
+			<p class="barrierlens-muted"><?php esc_html_e( 'Single-row edits are Free. Solo+ unlocks bulk save (up to 100 images per batch) and safe WP_HTML_Tag_Processor post HTML alt syncing without breaking Gutenberg blocks.', 'barrierlens' ); ?></p>
+
+			<div class="bl-kpi-grid">
+				<div class="bl-kpi"><span><?php esc_html_e( 'Total Images', 'barrierlens' ); ?></span><strong id="bl-alt-kpi-total">—</strong></div>
+				<div class="bl-kpi is-crit"><span><?php esc_html_e( 'Missing Alt', 'barrierlens' ); ?></span><strong id="bl-alt-kpi-missing">—</strong></div>
+				<div class="bl-kpi"><span><?php esc_html_e( 'Decorative', 'barrierlens' ); ?></span><strong id="bl-alt-kpi-decorative">—</strong></div>
+				<div class="bl-kpi"><span><?php esc_html_e( 'With Alt Text', 'barrierlens' ); ?></span><strong id="bl-alt-kpi-with-alt">—</strong></div>
+			</div>
+
+			<div class="bl-controls">
+				<label for="bl-alt-filter"><?php esc_html_e( 'Filter:', 'barrierlens' ); ?></label>
+				<select id="bl-alt-filter">
+					<option value="missing"><?php esc_html_e( 'Missing Alt', 'barrierlens' ); ?></option>
+					<option value="all"><?php esc_html_e( 'All Images', 'barrierlens' ); ?></option>
+					<option value="decorative"><?php esc_html_e( 'Decorative', 'barrierlens' ); ?></option>
+				</select>
+				<label for="bl-alt-search" class="screen-reader-text"><?php esc_html_e( 'Search images', 'barrierlens' ); ?></label>
+				<input type="text" id="bl-alt-search" placeholder="<?php esc_attr_e( 'Search filename, title, or alt text...', 'barrierlens' ); ?>" />
+				<button type="button" class="button" id="bl-alt-refresh-btn"><?php esc_html_e( 'Apply Filter', 'barrierlens' ); ?></button>
+				<?php if ( $can_bulk ) : ?>
+					<label><input type="checkbox" id="bl-alt-sync-content" value="1" checked /> <?php esc_html_e( 'Sync matching post HTML alt attributes', 'barrierlens' ); ?></label>
+					<button type="button" class="button button-primary" id="bl-alt-bulk-save-btn"><?php esc_html_e( 'Bulk Save Page', 'barrierlens' ); ?></button>
+				<?php endif; ?>
+			</div>
+
+			<?php if ( ! $can_bulk ) : ?>
+				<p class="bl-lock-note"><?php esc_html_e( 'Upgrade to Solo ($59/yr) to bulk-save up to 100 images at once and automatically sync updated alt text into attached posts.', 'barrierlens' ); ?></p>
+			<?php endif; ?>
+
+			<div id="bl-alt-status" class="bl-status-line" role="status" aria-live="polite"></div>
+
+			<div class="bl-table-scroll" tabindex="0">
+				<table class="widefat striped">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Image', 'barrierlens' ); ?></th>
+							<th><?php esc_html_e( 'File & Parent Post', 'barrierlens' ); ?></th>
+							<th><?php esc_html_e( 'Alt Text', 'barrierlens' ); ?></th>
+							<th><?php esc_html_e( 'Decorative', 'barrierlens' ); ?></th>
+							<th><?php esc_html_e( 'Scan Hits', 'barrierlens' ); ?></th>
+							<th><?php esc_html_e( 'Action', 'barrierlens' ); ?></th>
+						</tr>
+					</thead>
+					<tbody id="bl-alt-tbody">
+						<tr><td colspan="6"><?php esc_html_e( 'Loading Media Library images...', 'barrierlens' ); ?></td></tr>
+					</tbody>
+				</table>
+			</div>
+			<div class="bl-controls">
+				<button type="button" class="button" id="bl-alt-prev-btn"><?php esc_html_e( 'Previous', 'barrierlens' ); ?></button>
+				<span id="bl-alt-page-label" class="barrierlens-muted"></span>
+				<button type="button" class="button" id="bl-alt-next-btn"><?php esc_html_e( 'Next', 'barrierlens' ); ?></button>
+			</div>
 		</section>
 		<?php
 	}

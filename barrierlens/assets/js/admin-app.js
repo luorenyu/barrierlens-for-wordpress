@@ -714,5 +714,293 @@
 				});
 			});
 		}
+
+		// Read-Only Active Theme PHP/CSS Source Scanner (Solo+).
+		var themeScanBtn = document.getElementById('bl-scan-theme-btn');
+		if (themeScanBtn) {
+			themeScanBtn.addEventListener('click', function () {
+				themeScanBtn.disabled = true;
+				setStatus('bl-theme-scan-status', 'Scanning active theme PHP/CSS templates (read-only)...', false);
+				postAjax('barrierlens_scan_theme_source', {}).then(function (res) {
+					themeScanBtn.disabled = false;
+					if (!res || !res.success) {
+						setStatus('bl-theme-scan-status', (res && res.data && res.data.message) || 'Theme source scan failed.', true);
+						return;
+					}
+					var d = res.data;
+					var count = Array.isArray(d.findings) ? d.findings.length : 0;
+					setStatus(
+						'bl-theme-scan-status',
+						'Theme scan complete (' + (d.theme_name || 'Active Theme') + '): scanned ' + (d.files_scanned || 0) + ' file(s), found ' + count + ' static theme finding(s).',
+						false
+					);
+					if (Array.isArray(d.issues)) {
+						window.barrierlensCurrentIssues = d.issues;
+						renderIssuesTable(window.barrierlensCurrentIssues);
+					}
+				}).catch(function () {
+					themeScanBtn.disabled = false;
+					setStatus('bl-theme-scan-status', 'Theme source scan request failed.', true);
+				});
+			});
+		}
+
+		// Centralized Media Library Bulk Alt-Text Editor.
+		var altTbody = document.getElementById('bl-alt-tbody');
+		if (altTbody) {
+			var altState = { page: 1, totalPages: 1 };
+			var altFilter = document.getElementById('bl-alt-filter');
+			var altSearch = document.getElementById('bl-alt-search');
+			var altRefreshBtn = document.getElementById('bl-alt-refresh-btn');
+			var altPrevBtn = document.getElementById('bl-alt-prev-btn');
+			var altNextBtn = document.getElementById('bl-alt-next-btn');
+			var altBulkBtn = document.getElementById('bl-alt-bulk-save-btn');
+			var altSyncCb = document.getElementById('bl-alt-sync-content');
+			var altPageLabel = document.getElementById('bl-alt-page-label');
+			var altStatusTimer = null;
+
+			var setAltStatus = function (msg, isError, autoDismissMs) {
+				clearTimeout(altStatusTimer);
+				setStatus('bl-alt-status', msg, isError);
+				if (autoDismissMs > 0) {
+					altStatusTimer = setTimeout(function () {
+						var el = document.getElementById('bl-alt-status');
+						if (el) {
+							el.textContent = '';
+							el.classList.remove('bl-status-ok', 'bl-status-err');
+						}
+					}, autoDismissMs);
+				}
+			};
+
+			var renderAltRows = function (items) {
+				altTbody.innerHTML = '';
+				if (!Array.isArray(items) || !items.length) {
+					var emptyTr = document.createElement('tr');
+					var emptyTd = document.createElement('td');
+					emptyTd.colSpan = 6;
+					emptyTd.textContent = 'No images match the selected filter.';
+					emptyTr.appendChild(emptyTd);
+					altTbody.appendChild(emptyTr);
+					return;
+				}
+				items.forEach(function (item) {
+					var tr = document.createElement('tr');
+					tr.setAttribute('data-att-id', String(item.id));
+
+					// Thumbnail cell.
+					var tdImg = document.createElement('td');
+					if (item.thumb) {
+						var img = document.createElement('img');
+						img.src = item.thumb;
+						img.alt = item.alt || item.title || item.file_name || '';
+						img.width = 56;
+						img.height = 56;
+						img.style.objectFit = 'cover';
+						img.style.borderRadius = '6px';
+						img.style.border = '1px solid #d1d5db';
+						tdImg.appendChild(img);
+					} else {
+						tdImg.textContent = '—';
+					}
+					tr.appendChild(tdImg);
+
+					// File & parent post cell.
+					var tdMeta = document.createElement('td');
+					var strongName = document.createElement('strong');
+					strongName.textContent = item.file_name || ('#' + item.id);
+					tdMeta.appendChild(strongName);
+					if (item.title && item.title !== item.file_name) {
+						var titleDiv = document.createElement('div');
+						titleDiv.className = 'barrierlens-muted';
+						titleDiv.textContent = item.title;
+						tdMeta.appendChild(titleDiv);
+					}
+					if (item.parent_id > 0) {
+						var parentDiv = document.createElement('div');
+						parentDiv.className = 'barrierlens-muted';
+						parentDiv.appendChild(document.createTextNode('Parent: '));
+						if (item.parent_edit) {
+							var pLink = document.createElement('a');
+							pLink.href = item.parent_edit;
+							pLink.textContent = item.parent_title || ('Post #' + item.parent_id);
+							parentDiv.appendChild(pLink);
+						} else {
+							parentDiv.appendChild(document.createTextNode(item.parent_title || ('Post #' + item.parent_id)));
+						}
+						tdMeta.appendChild(parentDiv);
+					}
+					tr.appendChild(tdMeta);
+
+					// Inline Alt text input cell.
+					var tdAlt = document.createElement('td');
+					var altInput = document.createElement('input');
+					altInput.type = 'text';
+					altInput.className = 'regular-text bl-alt-input';
+					altInput.value = item.alt || '';
+					altInput.disabled = !!item.decorative;
+					altInput.placeholder = item.decorative ? 'Decorative (empty alt="")' : 'Describe image meaning...';
+					altInput.setAttribute('aria-label', 'Alt text for ' + (item.file_name || ('image ' + item.id)));
+					tdAlt.appendChild(altInput);
+					tr.appendChild(tdAlt);
+
+					// Decorative checkbox cell.
+					var tdDec = document.createElement('td');
+					var decCb = document.createElement('input');
+					decCb.type = 'checkbox';
+					decCb.className = 'bl-alt-dec-cb';
+					decCb.checked = !!item.decorative;
+					decCb.setAttribute('aria-label', 'Mark ' + (item.file_name || ('image ' + item.id)) + ' as decorative');
+					decCb.addEventListener('change', function () {
+						if (decCb.checked) {
+							altInput.value = '';
+							altInput.disabled = true;
+							altInput.placeholder = 'Decorative (empty alt="")';
+						} else {
+							altInput.disabled = false;
+							altInput.placeholder = 'Describe image meaning...';
+						}
+					});
+					tdDec.appendChild(decCb);
+					tr.appendChild(tdDec);
+
+					// Scan hits cell.
+					var tdHits = document.createElement('td');
+					var badge = document.createElement('span');
+					var hits = Number(item.scan_issues || 0);
+					badge.className = 'bl-badge ' + (hits > 0 ? 'bl-badge-critical' : 'bl-badge-pass');
+					badge.textContent = hits > 0 ? (hits + ' hit' + (hits === 1 ? '' : 's')) : '0';
+					tdHits.appendChild(badge);
+					tr.appendChild(tdHits);
+
+					// Single Save button cell.
+					var tdAct = document.createElement('td');
+					var saveBtn = document.createElement('button');
+					saveBtn.type = 'button';
+					saveBtn.className = 'button button-small bl-alt-save-single';
+					saveBtn.textContent = 'Save';
+					saveBtn.addEventListener('click', function () {
+						saveBtn.disabled = true;
+						postAjax('barrierlens_alt_save_single', {
+							attachment_id: item.id,
+							alt: decCb.checked ? '' : altInput.value,
+							decorative: decCb.checked ? '1' : ''
+						}).then(function (res) {
+							saveBtn.disabled = false;
+							if (!res || !res.success) {
+								setAltStatus((res && res.data && res.data.message) || 'Could not save alt text.', true, 5000);
+								return;
+							}
+							setAltStatus('Saved alt metadata for ' + (item.file_name || ('#' + item.id)) + '.', false, 5000);
+							loadAltList(altState.page);
+						}).catch(function () {
+							saveBtn.disabled = false;
+							setAltStatus('Network error while saving alt text.', true, 5000);
+						});
+					});
+					tdAct.appendChild(saveBtn);
+					tr.appendChild(tdAct);
+
+					altTbody.appendChild(tr);
+				});
+			};
+
+			var loadAltList = function (pageNum) {
+				altState.page = Math.max(1, pageNum || 1);
+				postAjax('barrierlens_alt_list', {
+					filter: altFilter ? altFilter.value : 'missing',
+					search: altSearch ? altSearch.value.trim() : '',
+					page: altState.page,
+					per_page: 25
+				}).then(function (res) {
+					if (!res || !res.success) {
+						setAltStatus((res && res.data && res.data.message) || 'Could not load Media Library images.', true, 5000);
+						return;
+					}
+					var d = res.data;
+					altState.page = d.page || 1;
+					altState.totalPages = d.total_pages || 1;
+					if (d.kpis) {
+						var kMap = {
+							'bl-alt-kpi-total': d.kpis.total,
+							'bl-alt-kpi-missing': d.kpis.missing,
+							'bl-alt-kpi-decorative': d.kpis.decorative,
+							'bl-alt-kpi-with-alt': d.kpis.with_alt
+						};
+						Object.keys(kMap).forEach(function (kid) {
+							var kEl = document.getElementById(kid);
+							if (kEl) kEl.textContent = String(kMap[kid] || 0);
+						});
+					}
+					renderAltRows(d.items || []);
+					if (altPageLabel) {
+						altPageLabel.textContent = 'Page ' + altState.page + ' of ' + altState.totalPages + ' (' + (d.total || 0) + ' matching)';
+					}
+					if (altPrevBtn) altPrevBtn.disabled = altState.page <= 1;
+					if (altNextBtn) altNextBtn.disabled = altState.page >= altState.totalPages;
+				}).catch(function () {
+					setAltStatus('Failed to load Media Library images.', true, 5000);
+				});
+			};
+
+			if (altRefreshBtn) altRefreshBtn.addEventListener('click', function () { loadAltList(1); });
+			if (altFilter) altFilter.addEventListener('change', function () { loadAltList(1); });
+			if (altSearch) {
+				altSearch.addEventListener('keydown', function (ev) {
+					if (ev.key === 'Enter') {
+						ev.preventDefault();
+						loadAltList(1);
+					}
+				});
+			}
+			if (altPrevBtn) altPrevBtn.addEventListener('click', function () { loadAltList(altState.page - 1); });
+			if (altNextBtn) altNextBtn.addEventListener('click', function () { loadAltList(altState.page + 1); });
+
+			if (altBulkBtn) {
+				altBulkBtn.addEventListener('click', function () {
+					var rows = [];
+					altTbody.querySelectorAll('tr[data-att-id]').forEach(function (tr) {
+						var attId = parseInt(tr.getAttribute('data-att-id'), 10);
+						var inp = tr.querySelector('.bl-alt-input');
+						var cb = tr.querySelector('.bl-alt-dec-cb');
+						if (attId > 0) {
+							rows.push({
+								id: attId,
+								alt: (cb && cb.checked) ? '' : (inp ? inp.value : ''),
+								decorative: !!(cb && cb.checked)
+							});
+						}
+					});
+					if (!rows.length) {
+						setAltStatus('No rows to save on this page.', true, 5000);
+						return;
+					}
+					var origText = altBulkBtn.textContent;
+					altBulkBtn.disabled = true;
+					altBulkBtn.textContent = 'Saving...';
+					setAltStatus('Saving ' + rows.length + ' image(s)...', false, 0);
+					postAjax('barrierlens_alt_save_bulk', {
+						items_json: JSON.stringify(rows),
+						sync_post_content: (altSyncCb && altSyncCb.checked) ? '1' : ''
+					}).then(function (res) {
+						altBulkBtn.disabled = false;
+						altBulkBtn.textContent = origText;
+						if (!res || !res.success) {
+							setAltStatus((res && res.data && res.data.message) || 'Bulk save failed.', true, 5000);
+							return;
+						}
+						var d = res.data;
+						setAltStatus('Saved ' + d.saved_count + ' image(s) and synced ' + d.synced_posts + ' post(s).', false, 5000);
+						loadAltList(altState.page);
+					}).catch(function () {
+						altBulkBtn.disabled = false;
+						altBulkBtn.textContent = origText;
+						setAltStatus('Network error during bulk save.', true, 5000);
+					});
+				});
+			}
+
+			loadAltList(1);
+		}
 	});
 })();

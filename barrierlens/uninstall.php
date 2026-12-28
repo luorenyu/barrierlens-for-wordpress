@@ -36,12 +36,18 @@ function barrierlens_uninstall_current_site() {
 		'barrierlens_license',
 		'barrierlens_statement',
 		'barrierlens_branding',
+		'barrierlens_safe_fixes',
 		'barrierlens_db_version',
 		'barrierlens_last_static_snapshot',
 		'barrierlens_active_crawl',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );
+	}
+
+	// Remove plugin-only decorative image marker; never delete native _wp_attachment_image_alt.
+	if ( function_exists( 'delete_post_meta_by_key' ) ) {
+		delete_post_meta_by_key( '_barrierlens_decorative' );
 	}
 
 	$like_transient = $wpdb->esc_like( '_transient_barrierlens_' ) . '%';

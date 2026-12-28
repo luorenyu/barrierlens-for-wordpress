@@ -219,6 +219,48 @@ class BarrierLens_Attribution {
 			'how_to_fix'  => 'Verify the attachment exists on disk, begins with %PDF-, and is not corrupted.',
 			'who_fixes'   => 'Site Admin',
 		),
+		'barrierlens-readability-315' => array(
+			'wcag_sc'     => '3.1.5 Reading Level (AAA Advisory)',
+			'plain_title' => 'Main copy may exceed lower-secondary reading complexity',
+			'how_to_fix'  => 'Shorten long sentences, prefer plain everyday wording, or provide a brief summary for complex content.',
+			'who_fixes'   => 'Content Editor',
+		),
+		'theme-missing-wp-body-open' => array(
+			'wcag_sc'     => '2.4.1 Bypass Blocks (A) / Theme Compatibility',
+			'plain_title' => 'header.php does not call wp_body_open()',
+			'how_to_fix'  => 'Add <?php wp_body_open(); ?> immediately after the opening <body> tag in header.php so skip links and core hooks can render cleanly.',
+			'who_fixes'   => 'Theme Developer',
+		),
+		'theme-missing-main-landmark' => array(
+			'wcag_sc'     => '1.3.1 Info and Relationships (A) / 2.4.1',
+			'plain_title' => 'Active theme templates may lack a <main> landmark',
+			'how_to_fix'  => 'Wrap primary page content in a single <main id="main"> element (or role="main") in theme templates.',
+			'who_fixes'   => 'Theme Developer',
+		),
+		'theme-focus-outline-none' => array(
+			'wcag_sc'     => '2.4.7 Focus Visible (AA)',
+			'plain_title' => 'Theme CSS removes :focus outline without visible replacement',
+			'how_to_fix'  => 'Avoid outline: none / outline: 0 on :focus unless replaced by a high-contrast box-shadow or border indicator using :focus-visible.',
+			'who_fixes'   => 'Theme Developer',
+		),
+		'theme-img-missing-alt' => array(
+			'wcag_sc'     => '1.1.1 Non-text Content (A)',
+			'plain_title' => 'Hardcoded theme <img> tag is missing an alt attribute',
+			'how_to_fix'  => 'Add a descriptive alt attribute (or alt="" for purely decorative graphics) directly in the theme template file.',
+			'who_fixes'   => 'Theme Developer',
+		),
+		'theme-blank-target-hint' => array(
+			'wcag_sc'     => '3.2.5 / Best Practice (rel=noopener & new-tab hint)',
+			'plain_title' => 'Hardcoded target="_blank" link lacks noopener or screen-reader hint',
+			'how_to_fix'  => 'Add rel="noopener noreferrer" and indicate in visible or screen-reader text that the link opens in a new tab.',
+			'who_fixes'   => 'Theme Developer',
+		),
+		'theme-positive-tabindex' => array(
+			'wcag_sc'     => '2.4.3 Focus Order (A)',
+			'plain_title' => 'Theme template uses a positive tabindex attribute',
+			'how_to_fix'  => 'Remove positive tabindex (>0) values and rely on natural DOM order with tabindex="0" only where needed.',
+			'who_fixes'   => 'Theme Developer',
+		),
 	);
 
 	/**
@@ -247,11 +289,11 @@ class BarrierLens_Attribution {
 			);
 		}
 
-		$haystack = $selector . ' ' . $html . ' ' . $ancestors . ' ' . $asset_hint;
-		$lower    = strtolower( $haystack );
+		$element_haystack = $selector . ' ' . $html . ' ' . $ancestors;
+		$element_lower    = strtolower( $element_haystack );
 
-		// 2. Plugin bucket: explicit plugin asset path first.
-		if ( preg_match( '#/wp-content/plugins/([a-z0-9_-]+)#i', $haystack, $matches ) ) {
+		// 2. Plugin bucket: element-specific matches first (ignoring $asset_hint).
+		if ( preg_match( '#/wp-content/plugins/([a-z0-9_-]+)#i', $element_haystack, $matches ) ) {
 			$slug = strtolower( $matches[1] );
 			return array(
 				'bucket'      => 'plugin',
@@ -259,9 +301,9 @@ class BarrierLens_Attribution {
 			);
 		}
 
-		// Known plugin class/ID signatures.
+		// Known plugin class/ID signatures on the element/ancestors.
 		foreach ( self::PLUGIN_PATTERNS as $pattern => $label ) {
-			if ( false !== strpos( $lower, strtolower( $pattern ) ) ) {
+			if ( false !== strpos( $element_lower, strtolower( $pattern ) ) ) {
 				return array(
 					'bucket'      => 'plugin',
 					'source_name' => $label,
@@ -269,8 +311,8 @@ class BarrierLens_Attribution {
 			}
 		}
 
-		// 3. Theme bucket: explicit theme asset path first.
-		if ( preg_match( '#/wp-content/themes/([a-z0-9_-]+)#i', $haystack, $matches ) ) {
+		// 3. Theme bucket: element-specific theme path first.
+		if ( preg_match( '#/wp-content/themes/([a-z0-9_-]+)#i', $element_haystack, $matches ) ) {
 			$slug = strtolower( $matches[1] );
 			return array(
 				'bucket'      => 'theme',
@@ -290,7 +332,7 @@ class BarrierLens_Attribution {
 
 		// Structural chrome selectors & landmarks.
 		foreach ( self::THEME_MARKERS as $marker ) {
-			if ( false !== strpos( $lower, $marker ) ) {
+			if ( false !== strpos( $element_lower, $marker ) ) {
 				return array(
 					'bucket'      => 'theme',
 					'source_name' => $active_theme,
@@ -303,7 +345,7 @@ class BarrierLens_Attribution {
 			|| preg_match( '/\b(header|footer|nav|html|head)\b/i', $selector )
 		) {
 			// Guard: do not classify article/main body elements containing "nav" inside a Gutenberg class incorrectly.
-			if ( false === strpos( $lower, '.entry-content' ) && false === strpos( $lower, '.wp-block-post-content' ) ) {
+			if ( false === strpos( $element_lower, '.entry-content' ) && false === strpos( $element_lower, '.wp-block-post-content' ) ) {
 				return array(
 					'bucket'      => 'theme',
 					'source_name' => $active_theme,
@@ -312,11 +354,29 @@ class BarrierLens_Attribution {
 		}
 
 		// 4. Content bucket (Gutenberg blocks and post content).
-		if ( preg_match( '/wp-block-([a-z0-9-]+)/i', $haystack, $block_match ) ) {
+		if ( preg_match( '/wp-block-([a-z0-9-]+)/i', $element_haystack, $block_match ) ) {
 			return array(
 				'bucket'      => 'content',
 				'source_name' => 'Block: ' . $block_match[1],
 			);
+		}
+
+		// 5. Fallback: inspect element-scoped $asset_hint only when no element-specific rule matched.
+		if ( '' !== $asset_hint ) {
+			if ( preg_match( '#/wp-content/plugins/([a-z0-9_-]+)#i', $asset_hint, $matches ) ) {
+				$slug = strtolower( $matches[1] );
+				return array(
+					'bucket'      => 'plugin',
+					'source_name' => self::humanize_slug( $slug ),
+				);
+			}
+			if ( preg_match( '#/wp-content/themes/([a-z0-9_-]+)#i', $asset_hint, $matches ) ) {
+				$slug = strtolower( $matches[1] );
+				return array(
+					'bucket'      => 'theme',
+					'source_name' => self::humanize_slug( $slug ),
+				);
+			}
 		}
 
 		return array(

@@ -52,6 +52,7 @@ class BarrierLens_Statement {
 			'disproportionate_burden'  => '',
 			'preparation_method'       => 'self_and_automated',
 			'include_live_barriers'    => true,
+			'auto_detect_language'     => false,
 			'statement_page_id'        => 0,
 			// Country-specific enforcement & mediation fields.
 			'de_market_surveillance'   => 'MLBF (Marktüberwachungsstelle der Länder für die Barrierefreiheit von Produkten und Dienstleistungen), c/o Ministerium für Arbeit, Soziales, Gesundheit und Gleichstellung Sachsen-Anhalt, Turmschanzenstraße 25, 39114 Magdeburg',
@@ -103,9 +104,58 @@ class BarrierLens_Statement {
 	}
 
 	/**
+	 * Detect active site language for EU Accessibility Statements.
+	 * Checks in order: Polylang -> WPML -> TranslatePress -> WP locale.
+	 *
+	 * @return string Two-letter language code supported by LANGUAGES, or 'en'.
+	 */
+	public static function detect_active_language() {
+		$candidate = '';
+
+		// 1. Polylang.
+		if ( function_exists( 'pll_current_language' ) ) {
+			$pll = pll_current_language( 'slug' );
+			if ( is_string( $pll ) && '' !== trim( $pll ) ) {
+				$candidate = $pll;
+			}
+		}
+
+		// 2. WPML.
+		if ( '' === $candidate ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official WPML read-only hook for multilingual interoperability.
+			$wpml = apply_filters( 'wpml_current_language', null );
+			if ( is_string( $wpml ) && '' !== trim( $wpml ) ) {
+				$candidate = $wpml;
+			} elseif ( defined( 'ICL_LANGUAGE_CODE' ) && is_string( ICL_LANGUAGE_CODE ) && '' !== trim( ICL_LANGUAGE_CODE ) ) {
+				$candidate = ICL_LANGUAGE_CODE;
+			}
+		}
+
+		// 3. TranslatePress.
+		if ( '' === $candidate && isset( $GLOBALS['TRP_LANGUAGE'] ) && is_string( $GLOBALS['TRP_LANGUAGE'] ) && '' !== trim( $GLOBALS['TRP_LANGUAGE'] ) ) {
+			$candidate = $GLOBALS['TRP_LANGUAGE'];
+		}
+
+		// 4. WordPress locale.
+		if ( '' === $candidate ) {
+			if ( function_exists( 'determine_locale' ) ) {
+				$candidate = (string) determine_locale();
+			} elseif ( function_exists( 'get_locale' ) ) {
+				$candidate = (string) get_locale();
+			}
+		}
+
+		$normalized = strtolower( substr( trim( $candidate ), 0, 2 ) );
+		if ( isset( self::LANGUAGES[ $normalized ] ) ) {
+			return $normalized;
+		}
+		return 'en';
+	}
+
+	/**
 	 * Render escaped HTML accessibility statement.
 	 *
-	 * @param string $lang_override Optional language override (en|de|fr|es|nl|it).
+	 * @param string $lang_override Optional language override (auto|en|de|fr|es|nl|it).
 	 * @param array  $options       Optional runtime overrides (settings, scan_date, open_issues).
 	 * @return string Safe HTML markup.
 	 */
@@ -114,7 +164,17 @@ class BarrierLens_Statement {
 			? array_merge( self::defaults(), $options['settings'] )
 			: self::get_settings();
 		$is_paid     = BarrierLens_License::can_use( 'multilang_statements' );
-		$requested   = '' !== $lang_override ? strtolower( trim( (string) $lang_override ) ) : strtolower( (string) $settings['language'] );
+		$override    = strtolower( trim( (string) $lang_override ) );
+		$saved_lang  = strtolower( trim( (string) $settings['language'] ) );
+
+		// Precedence: explicit lang (other than 'auto') > auto-detect (when 'auto' or toggle ON) > saved default > 'en'.
+		if ( '' !== $override && 'auto' !== $override ) {
+			$requested = $override;
+		} elseif ( 'auto' === $override || ! empty( $settings['auto_detect_language'] ) ) {
+			$requested = self::detect_active_language();
+		} else {
+			$requested = $saved_lang;
+		}
 
 		if ( ! isset( self::LANGUAGES[ $requested ] ) ) {
 			$requested = 'en';

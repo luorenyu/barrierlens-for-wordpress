@@ -3,7 +3,7 @@
  * Plugin Name:       BarrierLens – Local EAA & Web Accessibility Auditor
  * Plugin URI:        https://github.com/luorenyu/barrierlens-for-wordpress
  * Description:       100% local, zero-overlay WCAG 2.2 & EU EAA/BFSG accessibility auditor with bundled axe-core, pure-PHP PDF/UA inspection, 6-language accessibility statements, and manual testing checklists. Automated checks catch approximately 30–50% of WCAG issues and do not guarantee legal compliance; manual keyboard and screen-reader verification is required.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            XianyuHouse
@@ -17,8 +17,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BARRIERLENS_VERSION', '1.0.0' );
-define( 'BARRIERLENS_DB_VERSION', '1.0.0' );
+define( 'BARRIERLENS_VERSION', '1.1.0' );
+define( 'BARRIERLENS_DB_VERSION', '1.1.0' );
 define( 'BARRIERLENS_FILE', __FILE__ );
 define( 'BARRIERLENS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BARRIERLENS_URL', plugin_dir_url( __FILE__ ) );
@@ -34,6 +34,10 @@ require_once BARRIERLENS_DIR . 'includes/class-cron-digest.php';
 require_once BARRIERLENS_DIR . 'includes/class-statement.php';
 require_once BARRIERLENS_DIR . 'includes/class-shortcodes.php';
 require_once BARRIERLENS_DIR . 'includes/class-reports.php';
+require_once BARRIERLENS_DIR . 'includes/class-safe-fixes.php';
+require_once BARRIERLENS_DIR . 'includes/class-alt-editor.php';
+require_once BARRIERLENS_DIR . 'includes/class-theme-scanner.php';
+require_once BARRIERLENS_DIR . 'includes/class-xlsx-writer.php';
 require_once BARRIERLENS_DIR . 'includes/class-scanner-ajax.php';
 require_once BARRIERLENS_DIR . 'includes/class-admin.php';
 
@@ -88,6 +92,9 @@ function barrierlens_init() {
 	BarrierLens_Shortcodes::init();
 	BarrierLens_Scanner_Ajax::init();
 	BarrierLens_Reports::init();
+	BarrierLens_Safe_Fixes::init();
+	BarrierLens_Alt_Editor::init();
+	BarrierLens_Theme_Scanner::init();
 	BarrierLens_Admin::init();
 }
 add_action( 'plugins_loaded', 'barrierlens_init' );

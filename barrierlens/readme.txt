@@ -4,7 +4,7 @@ Tags: accessibility, wcag, eaa, bfsg, pdf-ua
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,11 +27,13 @@ BarrierLens injects **no** public visitor JavaScript widgets or toolbars. All pa
 * 4-bucket source attribution (`Content`, `Theme`, `Plugin`, `PDF Media`) with plain-language remediation guidance
 * Pure-PHP Media Library **PDF/UA structural inspector** (first 10 PDF attachments on Free; parses plain dicts and PDF 1.5+ FlateDecode `/ObjStm` streams, flags `/StructTreeRoot`, `/MarkInfo`, `/Lang`, `/Title`, XMP `pdfuaid:part`, image-only scans, and encryption)
 * Basic English Accessibility Statement draft shortcode (`[barrierlens_statement]`) that refuses to claim full conformance without manual sign-off metadata
-* Gutenberg Pre-Publish Panel, Classic Editor metabox check, and logged-in-only WP Admin Bar On-Page Highlighter
+* Gutenberg Pre-Publish Panel (with WCAG 3.1.5 multi-language readability grade & optional critical publish-block gate), Classic Editor metabox check, and logged-in-only WP Admin Bar On-Page Highlighter with visual Keyboard Tab-Order Overlay
+* 8 opt-in Safe Automated Theme Fixes (all OFF by default — zero public assets or DOM nodes injected unless explicitly enabled): skip link, visible `:focus-visible` ring, search/comment form labels, positive `tabindex` & redundant `title` cleanup, `target="_blank"` `noopener` + SR hint, `<html lang>`, viewport pinch-zoom unlock, and main-content link underlines
+* Single-row Media Library Alt-Text Editor (Free)
 
 **Optional Paid Plans (Server-Side Verified License):**
 
-* **Solo ($59/yr · 1 site):** Resumable whole-site crawl (Posts/Pages/CPTs/Archives/WooCommerce) with automatic `iframe` -> `window.open()` fallback, unlimited Media Library PDF/UA checks, all 6 EU Accessibility Statement languages (`EN/DE/FR/ES/NL/IT` including German BFSG Marktüberwachungsstelle / Schlichtungsstelle BGG and French RGAA / Défenseur des droits fields), accessible `[barrierlens_feedback]` barrier report form, Ignore Ledger audit trail, formula-safe CSV export, and weekly WP-Cron static HTML regression digest.
+* **Solo ($59/yr · 1 site):** Resumable whole-site crawl (Posts/Pages/CPTs/Archives/WooCommerce) with automatic `iframe` -> `window.open()` fallback, unlimited Media Library PDF/UA checks, bulk Alt-Text Editor with `WP_HTML_Tag_Processor` post-content sync, read-only active theme PHP/CSS static source scanner, all 6 EU Accessibility Statement languages (`EN/DE/FR/ES/NL/IT` including German BFSG Marktüberwachungsstelle / Schlichtungsstelle BGG and French RGAA / Défenseur des droits fields) with WPML/Polylang/TranslatePress auto-detection, accessible `[barrierlens_feedback]` barrier report form, Ignore Ledger audit trail, formula-safe CSV and multi-sheet Excel (`.xlsx`) exports, and weekly WP-Cron static HTML regression digest.
 * **Studio ($149/yr · 5 sites):** Everything in Solo + client-ready offline print-CSS branded PDF audit report (custom logo/color/executive summary, PDF/UA appendix, Ignore Ledger appendix, and Manual Keyboard & Screen-Reader Sign-Off Checklist page), 30/90-day pure-PHP SVG history trends, and one-click third-party theme/plugin vendor bug draft generator.
 * **Agency ($299/yr · 25 sites):** Everything in Studio + white-label mode (removes BarrierLens branding and links from admin headers and PDF exports) + WP Multisite network summary & CSV export.
 
@@ -79,13 +81,22 @@ By default, uninstalling BarrierLens cleanly removes all 5 custom database table
 
 == Screenshots ==
 
-1. Main Site Audit Dashboard showing 4-bucket source attribution (Content, Theme, Plugin, PDF Media), severity KPIs, and plain-language WCAG 2.2 remediation guidance.
-2. Pure-PHP Media Library PDF/UA Inspector comparing tagged /ObjStm PDFs, untagged PDFs, and image-only scans locally.
-3. 6-Language EU EAA / German BFSG Living Accessibility Statement Builder with manual sign-off guard and feedback inbox.
-4. Logged-in-only On-Page Issue Highlighter overlay showing numbered WCAG 2.2 findings directly on the live page (never visible to anonymous visitors).
+1. Main Site Audit Dashboard showing 4-bucket source attribution (Content, Theme, Plugin, PDF Media), severity KPIs, theme source scanner trigger, and plain-language WCAG 2.2 remediation guidance.
+2. Centralized Media Library Bulk Alt-Text Editor with KPIs, filters, decorative flags, and optional post HTML alt sync.
+3. Opt-In Safe Automated Theme Fixes tab (all 8 toggles default OFF for zero public injection unless enabled).
+4. Logged-in-only On-Page Issue Highlighter & Visual Keyboard Tab-Order Overlay showing numbered stops and SVG focus connector lines (never visible to anonymous visitors).
 5. Agency Branded / White-Label Print PDF Report Preview with PDF/UA appendix, Ignore Ledger, and Manual Keyboard & Screen-Reader Sign-Off Checklist.
 
 == Changelog ==
+
+= 1.1.0 =
+* Added 8 opt-in Safe Automated Theme Fixes (100% Free, all OFF by default so zero frontend assets or DOM nodes inject unless enabled).
+* Added centralized Media Library Bulk Alt-Text Editor (single save Free; bulk save up to 100 items + safe WP_HTML_Tag_Processor post-content sync Solo+).
+* Added interactive visual Keyboard Tab-Order Overlay inside the logged-in-only Admin Bar Inspector with numbered stop badges, SVG connector paths, and positive-tabindex / large-jump / obscured anomaly highlights.
+* Added WPML, Polylang, TranslatePress, and WP locale auto-language detection for `[barrierlens_statement lang="auto"]` and `auto_detect_language` setting (still EN-gated on Free).
+* Added zero-dependency WCAG 3.1.5 multi-language Readability Analyzer (Flesch-Kincaid Grade / Reading Ease for EN, LIX for DE/FR/ES/NL/IT) in editors and non-blocking advisory audit checks.
+* Added optional `block_publish_on_critical` publish-block gate for Gutenberg (`lockPostSaving`) and Classic Editor with administrator override.
+* Added read-only active theme PHP/CSS static source scanner (strict `realpath()` confined, Solo+) and pure-PHP multi-sheet OOXML `.xlsx` export (4 sheets, formula-neutralized, Solo+).
 
 = 1.0.0 =
 * Initial release of BarrierLens: bundled local axe-core engine, custom WCAG 2.2 SC 2.5.8 / SC 2.4.11 / nearest-passing contrast hex suggestions, logged-in-only admin highlighter, Gutenberg/Classic pre-publish checks, resumable whole-site crawler with iframe-to-tab fallback, 4-bucket attribution, pure-PHP PDF/UA inspector (including FlateDecode `/ObjStm` streams), 6-language EAA/BFSG/RGAA statement engine, accessible `[barrierlens_feedback]` form, Ignore Ledger, formula-safe CSV export, weekly WP-Cron static HTML regression digest, 30/90-day SVG trends, print-CSS branded PDF report with Manual Sign-Off Checklist, vendor bug drafts, Agency white-label mode, WP Multisite network summary, and clean uninstall.

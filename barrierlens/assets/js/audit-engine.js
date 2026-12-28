@@ -281,7 +281,7 @@
 		var tokens = [];
 		var cur = el;
 		var depth = 0;
-		while (cur && cur.nodeType === 1 && depth < 8) {
+		while (cur && cur.nodeType === 1 && cur !== document.body && cur !== document.documentElement && depth < 8) {
 			var seg = cur.tagName.toLowerCase();
 			if (cur.id) seg += '#' + cur.id;
 			if (cur.className && typeof cur.className === 'string') {
@@ -312,16 +312,26 @@
 		return '';
 	}
 
-	function getAssetHint() {
-		var hints = [];
-		var links = document.querySelectorAll('link[rel="stylesheet"][href], script[src]');
-		for (var i = 0; i < Math.min(links.length, 40); i++) {
-			var url = links[i].getAttribute('href') || links[i].getAttribute('src') || '';
-			if (url.indexOf('/wp-content/') !== -1) {
-				hints.push(url);
+	function getElementAssetHint(el) {
+		if (!el || el.nodeType !== 1) return '';
+		var attrs = ['src', 'href', 'data-src', 'poster', 'style'];
+		var re = /\/wp-content\/(?:plugins|themes)\/[a-z0-9_-]+[^\s"')>]*/i;
+		var cur = el;
+		var depth = 0;
+		while (cur && cur.nodeType === 1 && cur !== document.body && cur !== document.documentElement && depth < 5) {
+			for (var i = 0; i < attrs.length; i++) {
+				var val = cur.getAttribute(attrs[i]) || '';
+				if (val) {
+					var m = val.match(re);
+					if (m) {
+						return m[0].slice(0, 300);
+					}
+				}
 			}
+			cur = cur.parentElement;
+			depth++;
 		}
-		return hints.join(' ').slice(0, 500);
+		return '';
 	}
 
 	function isVisible(el) {
@@ -691,7 +701,6 @@
 	}
 
 	function runAudit() {
-		var globalAssetHint = getAssetHint();
 		var axePromise = (window.axe && typeof window.axe.run === 'function')
 			? window.axe.run(document, {
 				runOnly: {
@@ -744,7 +753,7 @@
 						help_text: v.help || '',
 						ancestors: el ? collectAncestorsHint(el) : '',
 						landmark: el ? findLandmark(el) : '',
-						asset_hint: globalAssetHint,
+						asset_hint: el ? getElementAssetHint(el) : '',
 						extra: extra
 					});
 				}
@@ -754,8 +763,9 @@
 			var stickyIssues = runFocusNotObscuredCheck();
 			var labelIssues = runMissingVisibleLabelCheck();
 			var contrastIssues = runContrastScan(contrastSeen);
+			var readabilityIssues = runReadabilityCheck();
 
-			issues = issues.concat(targetIssues, stickyIssues, labelIssues, contrastIssues);
+			issues = issues.concat(targetIssues, stickyIssues, labelIssues, contrastIssues, readabilityIssues);
 
 			return {
 				url: window.location.href.replace(/[?&](barrierlens_audit|_blnonce|_bltoken|_blchannel|barrierlens_highlight)=[^&]*/g, '').replace(/[?&]$/, ''),
@@ -766,10 +776,71 @@
 					focusObscuredIssues: stickyIssues.length,
 					placeholderLabelIssues: labelIssues.length,
 					contrastSuggestions: contrastIssues.length,
+					readabilityAdvisories: readabilityIssues.length,
 					total: issues.length
 				}
 			};
 		});
+	}
+
+	function countSyllablesSimple(word) {
+		var w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
+		if (!w) return 0;
+		if (w.length <= 3) return 1;
+		w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+		var m = w.match(/[aeiouy]{1,2}/g);
+		return m ? Math.max(1, m.length) : 1;
+	}
+
+	/**
+	 * WCAG 3.1.5 Reading Level (AAA Advisory) — non-blocking minor finding only.
+	 */
+	function runReadabilityCheck() {
+		var mainEl = document.querySelector('main, [role="main"], article, .entry-content') || document.body;
+		if (!mainEl) return [];
+		var clone = mainEl.cloneNode(true);
+		clone.querySelectorAll('script, style, nav, header, footer, code, pre, #wpadminbar, #barrierlens-highlighter-root').forEach(function (n) { n.remove(); });
+		var text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+		var words = text.split(/\s+/).filter(function (w) { return /[A-Za-zÀ-ÿ]/.test(w); });
+		if (words.length < 30) return [];
+		var sentences = text.split(/[.!?]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+		var sCount = Math.max(1, sentences.length);
+		var lang = String(document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
+
+		if (lang === 'en') {
+			var syl = 0;
+			words.forEach(function (w) { syl += countSyllablesSimple(w); });
+			var fkGrade = Math.max(0, Number((0.39 * (words.length / sCount) + 11.8 * (syl / words.length) - 15.59).toFixed(1)));
+			if (fkGrade <= 10.0) return [];
+			return [{
+				rule_id: 'barrierlens-readability-315',
+				wcag_sc: '3.1.5 Reading Level (AAA Advisory)',
+				impact: 'minor',
+				selector: buildSelector(mainEl),
+				html_snippet: '',
+				message: 'Advisory: Flesch-Kincaid Grade Level is ' + fkGrade + ' (' + words.length + ' words across ' + sCount + ' sentences). Consider plainer wording or a short summary.',
+				help_text: 'Shorten sentences and substitute simpler vocabulary where possible.',
+				ancestors: '',
+				landmark: 'main',
+				extra: { metric: 'fk_grade', lang: 'en', score: fkGrade, words: words.length, sentences: sCount }
+			}];
+		}
+
+		var longWords = words.filter(function (w) { return w.replace(/[^A-Za-zÀ-ÿ]/g, '').length > 6; }).length;
+		var lix = Number(((words.length / sCount) + ((longWords * 100) / words.length)).toFixed(1));
+		if (lix <= 50) return [];
+		return [{
+			rule_id: 'barrierlens-readability-315',
+			wcag_sc: '3.1.5 Reading Level (AAA Advisory)',
+			impact: 'minor',
+			selector: buildSelector(mainEl),
+			html_snippet: '',
+			message: 'Advisory: LIX readability index (' + lang.toUpperCase() + ') is ' + lix + ' (' + words.length + ' words, ' + longWords + ' long words). Consider plainer wording or a summary.',
+			help_text: 'Shorten sentences and reduce complex words where possible.',
+			ancestors: '',
+			landmark: 'main',
+			extra: { metric: 'lix', lang: lang, score: lix, words: words.length, longWords: longWords }
+		}];
 	}
 
 	function emitDualTransport(payload, channelName) {

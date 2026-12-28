@@ -17,6 +17,7 @@ class BarrierLens_Reports {
 	 */
 	public static function init() {
 		add_action( 'admin_post_barrierlens_export_csv', array( __CLASS__, 'handle_export_csv' ) );
+		add_action( 'admin_post_barrierlens_export_xlsx', array( __CLASS__, 'handle_export_xlsx' ) );
 		add_action( 'admin_post_barrierlens_print_report', array( __CLASS__, 'handle_print_report' ) );
 		add_action( 'admin_post_barrierlens_export_multisite_csv', array( __CLASS__, 'handle_export_multisite_csv' ) );
 	}
@@ -121,6 +122,156 @@ class BarrierLens_Reports {
 		}
 
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		exit;
+	}
+
+	/**
+	 * Build the 4-sheet data structure for multi-sheet .xlsx export.
+	 *
+	 * @param int $scan_id Optional scan ID (0 = latest/all).
+	 * @return array<string, array>
+	 */
+	public static function build_xlsx_sheets( $scan_id = 0 ) {
+		$scan    = $scan_id > 0 ? BarrierLens_DB::get_scan( $scan_id ) : BarrierLens_DB::get_latest_scan();
+		$issues  = BarrierLens_DB::get_issues( array( 'scan_id' => $scan_id, 'limit' => 5000 ) );
+		$pdfs    = BarrierLens_DB::get_pdf_audits( array( 'limit' => 2000 ) );
+		$ignores = BarrierLens_DB::get_ignores();
+
+		$buckets = array(
+			'content'   => 0,
+			'theme'     => 0,
+			'plugin'    => 0,
+			'pdf_media' => 0,
+		);
+		foreach ( $issues as $row ) {
+			if ( empty( $row['is_ignored'] ) && isset( $buckets[ $row['bucket'] ] ) ) {
+				++$buckets[ $row['bucket'] ];
+			}
+		}
+
+		$summary_rows = array(
+			array( 'Metric', 'Value' ),
+			array( 'Site URL', home_url( '/' ) ),
+			array( 'Generated (UTC)', gmdate( 'Y-m-d H:i:s' ) ),
+			array( 'Latest Scan ID', is_array( $scan ) ? (int) $scan['id'] : 0 ),
+			array( 'Pages Audited', is_array( $scan ) ? (int) $scan['pages_scanned'] : 0 ),
+			array( 'Critical Issues', is_array( $scan ) ? (int) $scan['issues_critical'] : 0 ),
+			array( 'Serious Issues', is_array( $scan ) ? (int) $scan['issues_serious'] : 0 ),
+			array( 'Moderate Issues', is_array( $scan ) ? (int) $scan['issues_moderate'] : 0 ),
+			array( 'Minor Issues', is_array( $scan ) ? (int) $scan['issues_minor'] : 0 ),
+			array( 'Heuristic Score (Automated Only)', is_array( $scan ) ? (int) $scan['score'] : 100 ),
+			array( 'Source: Content', $buckets['content'] ),
+			array( 'Source: Theme', $buckets['theme'] ),
+			array( 'Source: Plugin', $buckets['plugin'] ),
+			array( 'Source: PDF Media', $buckets['pdf_media'] ),
+			array( 'Accuracy Note', 'Automated checks catch ~30-50% of WCAG 2.2 issues; manual testing required.' ),
+		);
+
+		$issue_rows = array(
+			array( 'Scan ID', 'Page URL', 'Rule ID', 'WCAG SC', 'Impact', 'Bucket', 'Source', 'Selector', 'Message', 'Remediation', 'Ignored', 'HTML Snippet' ),
+		);
+		foreach ( $issues as $row ) {
+			$issue_rows[] = array(
+				(int) $row['scan_id'],
+				(string) $row['page_url'],
+				(string) $row['rule_id'],
+				(string) $row['wcag_sc'],
+				(string) $row['impact'],
+				(string) $row['bucket'],
+				(string) $row['source_name'],
+				(string) $row['selector'],
+				(string) $row['message'],
+				(string) $row['help_text'],
+				! empty( $row['is_ignored'] ) ? 'yes' : 'no',
+				(string) $row['html_snippet'],
+			);
+		}
+
+		$pdf_rows = array(
+			array( 'Attachment ID', 'File Name', 'Status', 'StructTreeRoot', 'Marked', 'Lang', 'Title', 'DisplayDocTitle', 'pdfuaid', 'Scanned Image-Only', 'Encrypted', 'Issues' ),
+		);
+		foreach ( $pdfs as $pdf ) {
+			$pdf_rows[] = array(
+				(int) $pdf['attachment_id'],
+				(string) $pdf['file_name'],
+				(string) $pdf['status'],
+				! empty( $pdf['has_struct_tree'] ) ? 'yes' : 'no',
+				! empty( $pdf['is_marked'] ) ? 'yes' : 'no',
+				! empty( $pdf['has_lang'] ) ? (string) $pdf['lang_value'] : 'missing',
+				! empty( $pdf['has_title'] ) ? (string) $pdf['title_value'] : 'missing',
+				! empty( $pdf['display_doc_title'] ) ? 'yes' : 'no',
+				! empty( $pdf['has_pdfua_id'] ) ? 'yes' : 'no',
+				! empty( $pdf['is_scanned'] ) ? 'yes' : 'no',
+				! empty( $pdf['is_encrypted'] ) ? 'yes' : 'no',
+				(string) $pdf['issues_json'],
+			);
+		}
+
+		$ignore_rows = array(
+			array( 'ID', 'Rule ID', 'Page URL', 'Selector', 'Reason', 'Ignored By (User ID)', 'Ignored At (UTC)', 'Expires At' ),
+		);
+		foreach ( $ignores as $ign ) {
+			$ignore_rows[] = array(
+				(int) $ign['id'],
+				(string) $ign['rule_id'],
+				(string) $ign['page_url'],
+				(string) $ign['selector'],
+				(string) $ign['reason'],
+				(int) $ign['ignored_by'],
+				(string) $ign['ignored_at'],
+				(string) ( isset( $ign['expires_at'] ) ? $ign['expires_at'] : '' ),
+			);
+		}
+
+		return array(
+			'Summary'       => $summary_rows,
+			'Page Issues'   => $issue_rows,
+			'PDF-UA Media'  => $pdf_rows,
+			'Ignore Ledger' => $ignore_rows,
+		);
+	}
+
+	/**
+	 * Handle multi-sheet Excel (.xlsx) export download (Solo+).
+	 */
+	public static function handle_export_xlsx() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'barrierlens' ), 403 );
+		}
+		check_admin_referer( 'barrierlens_export_xlsx' );
+		if ( ! BarrierLens_License::can_use( 'xlsx_export' ) ) {
+			wp_die( esc_html__( 'Excel (.xlsx) export requires a BarrierLens Solo, Studio, or Agency license.', 'barrierlens' ), 403 );
+		}
+
+		$scan_id = isset( $_GET['scan_id'] ) ? absint( $_GET['scan_id'] ) : 0;
+		$sheets  = self::build_xlsx_sheets( $scan_id );
+		$tmp     = BarrierLens_Xlsx_Writer::build_temp_file( $sheets );
+		if ( false === $tmp ) {
+			wp_die( esc_html__( 'Could not generate Excel (.xlsx) workbook.', 'barrierlens' ), 500 );
+		}
+
+		try {
+			global $wp_filesystem;
+			if ( function_exists( 'WP_Filesystem' ) && ! is_object( $wp_filesystem ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				WP_Filesystem();
+			}
+			$binary = ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'get_contents' ) )
+				? $wp_filesystem->get_contents( $tmp )
+				: file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Fallback when WP_Filesystem fails to initialize.
+
+			if ( false === $binary ) {
+				wp_die( esc_html__( 'Could not read generated Excel (.xlsx) file.', 'barrierlens' ), 500 );
+			}
+
+			nocache_headers();
+			header( 'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' );
+			header( 'Content-Disposition: attachment; filename="barrierlens-report-' . gmdate( 'Ymd-His' ) . '.xlsx"' );
+			header( 'Content-Length: ' . strlen( $binary ) );
+			echo $binary; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary OOXML ZIP stream generated locally.
+		} finally {
+			BarrierLens_Xlsx_Writer::cleanup_temp_file( $tmp );
+		}
 		exit;
 	}
 
